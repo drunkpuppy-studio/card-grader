@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PreGrade">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#F2F3EF">
+<title>PreGrade Card Grader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Fixed light palette: grading-bench paper, slab ink, cobalt instrument accent, card-border yellow for the guide */
+  --paper: #F2F3EF; --card: #FFFFFF; --ink: #14171D; --muted: #586070; --line: #D8DBD3;
+  --accent: #1F3FD1; --accent-ink: #FFFFFF; --volt: #F2C531;
+  --good: #1B8A4B; --warn: #A86400; --bad: #C2312A;
+  --display: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* layout: one phone-width column; each step is a view that replaces the last */
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+button, input, label { font: inherit; }
+.app { max-width: 560px; margin: 0 auto; padding: 0 16px 48px; display: flex; flex-direction: column; gap: 18px; }
+header.top.inflow .brand span { display: none; }
+header.top { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 6px; gap: 12px; }
+.brand { display: flex; align-items: baseline; gap: 10px; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
+.brand b { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 22px; letter-spacing: -0.01em; }
+.brand span { font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.steps { display: flex; gap: 6px; font-size: 12px; color: var(--muted); }
+.steps i { font-style: normal; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); }
+.steps i.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.steps i.done { color: var(--good); border-color: #B9DCC7; }
+h1, h2, h3 { font-family: var(--display); font-stretch: 100%; margin: 0; text-wrap: balance; line-height: 1.15; }
+h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.015em; }
+h2 { font-size: 19px; font-weight: 700; }
+h3 { font-size: 15px; font-weight: 700; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row.minor .btn { min-height: 38px; font-size: 14px; }
+.stepnav { display: flex; gap: 10px; margin-top: 14px; }
+.stepnav .btn { flex: 1; min-height: 50px; }
+.stepnav .btn.primary { flex: 2.2; font-size: 16px; }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 11px 16px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.btn:hover { border-color: #B9BDB3; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { background: #1834B3; }
+.btn.block { width: 100%; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--accent); padding-left: 6px; padding-right: 6px; }
+.btn:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #8FA2F5; outline-offset: 2px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+tr:last-child td { border-bottom: 0; }
+.tablewrap { overflow-x: auto; }
+.grade { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+.co { font-family: var(--display); font-weight: 800; font-stretch: 110%; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
+.pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.pill.ok { color: var(--good); border-color: #BFE0CC; } .pill.ok::before { background: var(--good); }
+.pill.warn { color: var(--warn); border-color: #EBD2A8; } .pill.warn::before { background: var(--warn); }
+.pill.bad { color: var(--bad); border-color: #EDC0BC; } .pill.bad::before { background: var(--bad); }
+.notes { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.notes li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; padding: 9px 11px; border-radius: 10px; border-left: 4px solid var(--muted); background: #F6F7F4; }
+.notes li.warn { border-color: var(--warn); background: #FBF5EA; }
+.notes li.bad { border-color: var(--bad); background: #FBEFEE; }
+.notes li.ok { border-color: var(--good); background: #EFF7F2; }
+
+/* home */
+.hero { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+.hero .slab { width: 92px; aspect-ratio: 63/104; border-radius: 8px; border: 2px solid var(--ink); background: linear-gradient(#fff 0 18%, var(--paper) 18%); position: relative; }
+.hero .slab::before { content: 'PSA 10?'; position: absolute; top: 3%; left: 8%; font: 700 10px var(--mono); }
+.hero .slab::after { content: ''; position: absolute; left: 12%; right: 12%; top: 25%; bottom: 6%; border-radius: 4px; border: 5px solid var(--volt); background: #7BB28A; }
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.how div { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.how b { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+@media (max-width: 420px) { .how { grid-template-columns: 1fr; } }
+.hist { display: flex; flex-direction: column; gap: 10px; }
+.hitem { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; width: 100%; color: inherit; }
+button.hitem { cursor: pointer; }
+.hitem img, .hitem canvas { width: 46px; height: 64px; object-fit: cover; border-radius: 4px; background: #ddd; }
+.hitem .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.chip { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 5px; background: #EEF0FB; color: #22339A; }
+.tag-ex { font: 600 10.5px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--warn); }
+
+/* capture */
+.stage { position: relative; width: 100%; aspect-ratio: 3/4; background: #1A1D22; border-radius: 16px; overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .say { position: absolute; left: 12px; right: 12px; bottom: 12px; text-align: center; color: #fff; background: rgba(15,17,21,.72); padding: 9px 12px; border-radius: 10px; font-weight: 600; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.shutter { width: 74px; height: 74px; border-radius: 50%; border: 4px solid var(--ink); background: #fff; cursor: pointer; position: relative; }
+.shutter::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--accent); }
+.tips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tip { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #F6F7F4; border: 1px solid var(--line); font-size: 13px; }
+.tip svg { width: 100%; height: 54px; }
+@media (max-width: 380px) { .tips { grid-template-columns: 1fr; } }
+html, button, .btn, .seg button, .ctile, input, label { touch-action: manipulation; }
+.zoomseg button { min-width: 40px; font-family: var(--mono); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* review */
+.rvwrap { position: relative; user-select: none; -webkit-user-select: none; }
+.rvwrap { display: flex; justify-content: center; }
+.rvwrap canvas.main { max-width: 100%; max-height: 64vh; width: auto; height: auto; display: block; border-radius: 10px; background: #1A1D22; touch-action: none; }
+.loupe { position: absolute; top: 8px; width: 128px; height: 128px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.35); pointer-events: none; display: none; }
+.readout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.readout div { background: #F6F7F4; border-radius: 10px; padding: 8px; text-align: center; }
+.readout small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.readout b { font-family: var(--mono); font-size: 15px; }
+.ratios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ratio { display: flex; flex-direction: column; gap: 6px; }
+.scale { position: relative; margin-bottom: 18px; height: 26px; border-radius: 6px; background: linear-gradient(90deg, #DDF0E4 0 20%, #F4ECD7 20% 60%, #F6DEDB 60% 100%); }
+.scale i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(20,23,29,.25); }
+.scale i span { position: absolute; top: 100%; transform: translateX(-50%); font: 10px var(--mono); color: var(--muted); padding-top: 2px; white-space: nowrap; }
+.scale em { position: absolute; top: -4px; width: 4px; height: 34px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.ratio .val { font-family: var(--mono); font-weight: 600; font-size: 17px; }
+.ratio .lbl { font-size: 12px; color: var(--muted); }
+.ratio .dir { font-size: 12.5px; color: var(--ink); }
+.defects { display: flex; flex-direction: column; gap: 10px; }
+.defect { display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.defect .dthumb { width: 104px; height: 104px; border-radius: 8px; background: #111; display: block; }
+.defect .dinfo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.defect.off { background: #F6F7F4; } .defect.off .dthumb { opacity: .55; } .defect.off b { color: var(--muted); }
+.tools { display: flex; flex-direction: column; gap: 10px; }
+.ctiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ctile { appearance: none; border: 2px solid var(--line); border-radius: 10px; padding: 0; background: #111; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+.ctile canvas { width: 100%; aspect-ratio: 1; display: block; }
+.ctile span { background: var(--card); color: var(--ink); font-size: 12px; padding: 4px; text-align: center; }
+.ctile.on { border-color: var(--volt); box-shadow: 0 0 0 2px var(--volt); }
+.dpad { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 10px; background: #F6F7F4; text-align: center; }
+.dpad-keys { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 44px); gap: 6px; }
+.dpad-keys .btn { min-height: 44px; padding: 0; }
+.ctile.on canvas { touch-action: none; }
+.tile-hint { margin: 2px 0 0; text-align: center; }
+#dp-u { grid-column: 2; grid-row: 1; } #dp-l { grid-column: 1; grid-row: 2; } #dp-d { grid-column: 2; grid-row: 2; } #dp-r { grid-column: 3; grid-row: 2; }
+#cu { width: 100%; height: auto; aspect-ratio: 5/3; border-radius: 10px; background: #111; touch-action: none; display: block; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.seg button { appearance: none; border: 0; background: transparent; padding: 8px 12px; min-height: 38px; color: var(--ink); cursor: pointer; font-weight: 500; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--ink); color: #fff; }
+#cu-sides { width: 100%; } #cu-sides button { flex: 1; }
+.nudge { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; background: #F6F7F4; }
+.nudge .btn { min-height: 40px; padding: 8px 12px; font-family: var(--mono); font-size: 13px; }
+
+/* results */
+.call { border-left: 5px solid var(--accent); }
+.call .big { font-family: var(--display); font-weight: 800; font-stretch: 105%; font-size: 22px; line-height: 1.2; text-wrap: balance; }
+.best td { background: #F1F3FE; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cards figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.cards canvas { width: 100%; height: auto; border-radius: 8px; display: block; background: #1A1D22; }
+.cards figcaption { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.zooms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.zooms figure { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.zooms canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; display: block; background: #1A1D22; }
+.zooms figcaption { font: 11px var(--mono); color: var(--muted); text-align: center; }
+.checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.checklist label { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.checklist input { width: 18px; height: 18px; accent-color: var(--accent); }
+@media (max-width: 380px) { .checklist { grid-template-columns: 1fr; } }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; color: var(--ink); }
+details summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: 8px; }
+details ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: sp .8s linear infinite; display: inline-block; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.busy { position: fixed; inset: 0; background: rgba(242,243,239,.8); display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; z-index: 10; }
+[hidden] { display: none !important; }
+/* ---------- app shell: top bar, tab bar, safe areas ---------- */
+:root { --nav-h: 50px; --tab-h: 58px; }
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+.nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: calc(var(--nav-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); background: rgba(242,243,239,.9); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); border-bottom: 1px solid var(--line); }
+.nav-back { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 16px; padding: 8px 6px; min-height: 44px; cursor: pointer; }
+.nav-back svg { width: 11px; height: 19px; }
+.nav-title { grid-column: 2; font-family: var(--display); font-weight: 700; font-size: 17px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw; }
+.nav-right { grid-column: 3; justify-self: end; }
+.progress { position: absolute; left: 0; right: 0; bottom: -1px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; height: 3px; padding: 0 10px; }
+.progress i { background: var(--line); border-radius: 2px; }
+.progress i.done { background: var(--accent); } .progress i.on { background: var(--accent); opacity: .5; }
+.app { max-width: 560px; margin: 0 auto; padding: 14px max(16px, env(safe-area-inset-right)) calc(var(--tab-h) + 30px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: block; }
+body.flow .app { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.view { display: flex; flex-direction: column; gap: 16px; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: 1fr 1fr 1fr; height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+.tabs button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #7A818E; font-size: 11px; font-weight: 600; cursor: pointer; min-height: 44px; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.tabs button.on { color: var(--accent); }
+.tab-grade .tg-dot { width: 50px; height: 50px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-top: -22px; box-shadow: 0 6px 16px rgba(31,63,209,.35), 0 0 0 4px var(--paper); }
+.tab-grade .tg-dot svg { stroke: #fff; }
+body.flow .tabs { display: none; }
+.savebar { position: sticky; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); z-index: 5; }
+body.flow .savebar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.savebar .btn { box-shadow: 0 8px 22px rgba(31,63,209,.28); min-height: 50px; font-size: 16px; }
+.savebar.slide { animation: sb-in .18s ease-out; }
+@keyframes sb-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.border-call { border: 1.5px solid #E9B949; background: #FFF8E6; }
+.border-call b { font-size: 17px; }
+.gcall { border-radius: 12px; padding: 12px; margin: 6px 0 12px; border: 1.5px solid var(--line); }
+.gcall.ok { background: #EAF6EF; border-color: #7CC39B; } .gcall.bad { background: #FBEDEC; border-color: #E3A39C; } .gcall.warn { background: #FFF8E6; border-color: #E9B949; }
+.gcall > b { font-size: 18px; }
+.saved-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #1F7A4D; font-weight: 600; }
+.saved-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #2FA36B; }
+.dwrap { position: relative; width: 104px; height: 104px; }
+.dwrap .dloc { position: absolute; right: 4px; bottom: 4px; width: 30px; height: 42px; border-radius: 4px; background: rgba(255,255,255,.92); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.dwhere { font-size: 13px; color: var(--ink); }
+.btn.danger { color: var(--bad); border-color: #EDC0BC; }
+.center { text-align: center; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 84px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+.sheet-bg { position: fixed; inset: 0; background: rgba(10,12,16,.42); z-index: 40; display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.sheet { background: #fff; border-radius: 18px; padding: 20px; width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 16px; font-size: 16px; }
+.sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* binder */
+.bhead h1 { font-size: 32px; }
+.btools { display: flex; gap: 8px; }
+.search, .select { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; min-height: 42px; color: var(--ink); font-size: 16px; }
+.search { flex: 1; min-width: 0; }
+.pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 16px; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pages::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; scroll-snap-align: center; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 11px; border-radius: 16px; background: linear-gradient(#E4E6DF, #DCDFD6); border: 1px solid #CFD2C9; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 8px rgba(0,0,0,.06); }
+.pocket { aspect-ratio: 63/88; border-radius: 7px; background: rgba(255,255,255,.45); border: 1px dashed #BFC3B9; position: relative; overflow: hidden; padding: 0; cursor: default; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); }
+.pocket.filled { border: 1px solid rgba(0,0,0,.1); background: #1A1D22; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,.18); }
+.pocket.filled::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.32), rgba(255,255,255,0) 38%); pointer-events: none; }
+.pocket img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pocket .pchip { position: absolute; left: 4px; bottom: 4px; font: 600 10.5px var(--mono); background: rgba(20,23,29,.85); color: #fff; padding: 1px 5px; border-radius: 4px; }
+.pocket .pval { position: absolute; right: 4px; top: 4px; font: 600 10px var(--mono); background: rgba(255,255,255,.92); color: var(--ink); padding: 1px 4px; border-radius: 4px; }
+.pocket .pname { position: absolute; left: 0; right: 0; bottom: 22px; font-size: 10px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.pocket.add { cursor: pointer; border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,.75); gap: 2px; }
+.pocket.add span { font-size: 28px; line-height: 1; } .pocket.add small { font-size: 11px; font-weight: 600; }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: -6px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: #C3C7BD; } .dots i.on { background: var(--ink); }
+/* card header on results */
+.cardhead { display: grid; grid-template-columns: 116px 1fr; gap: 14px; align-items: start; }
+.ch-img { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.ch-img canvas { width: 116px; height: auto; border-radius: 7px; background: #1A1D22; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.ch-img .seg button { flex: 1; padding: 6px 4px; min-height: 32px; font-size: 12px; }
+.ch-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.titleinput { font-family: var(--display); font-weight: 800; font-size: 22px; border: 0; border-bottom: 1px dashed var(--line); background: transparent; padding: 4px 0; width: 100%; color: var(--ink); border-radius: 0; }
+.titleinput:disabled { border-bottom-color: transparent; }
+.ch-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+/* prices */
+.refrow { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
+.refrow img { width: 56px; border-radius: 4px; }
+.pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.pick { border: 1px solid var(--line); border-radius: 8px; padding: 4px; background: #fff; display: flex; flex-direction: column; gap: 3px; font-size: 11px; cursor: pointer; text-align: left; color: var(--ink); }
+.pick img { width: 100%; aspect-ratio: 63/88; object-fit: cover; border-radius: 4px; background: #EEE; }
+tr.mine td { background: #FFF5D1; }
+#price-panel h3 { margin-top: 4px; }
+
+</style>
+</head>
+<body>
+<header class="nav" id="nav">
+  <button class="nav-back" id="nav-back" type="button" hidden><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="nav-back-label">Back</span></button>
+  <div class="nav-title" id="nav-title">Binder</div>
+  <div class="nav-right" id="nav-right"></div>
+  <div class="progress" id="progress" hidden><i data-s="front"></i><i data-s="back"></i><i data-s="results"></i></div>
+</header>
+<div class="app" id="main">
+
+  <!-- BINDER -->
+  <section id="binder" class="view">
+    <div class="bhead">
+      <div><h1>Binder</h1><p class="small muted" id="b-stats"></p></div>
+    </div>
+    <div class="btools" id="b-tools">
+      <input id="b-search" class="search" type="search" placeholder="Search cards" aria-label="Search cards">
+      <select id="b-sort" class="select" aria-label="Sort cards">
+        <option value="new">Newest</option><option value="grade">Best grade</option><option value="value">Value</option><option value="name">Name</option>
+      </select>
+    </div>
+    <div class="pages" id="b-pages"></div>
+    <div class="dots" id="b-dots"></div>
+    <div class="panel" id="b-empty">
+      <div class="hero">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <h2>Will it slab a 10?</h2>
+          <p class="muted small">Photograph a card's front and back. PreGrade measures centering to a tenth of a millimetre, checks corners, edges and surface, and estimates PSA, BGS, CGC, SGC and TAG grades.</p>
+        </div>
+        <div class="slab" aria-hidden="true"></div>
+      </div>
+      <div class="how">
+        <div><b>01</b>Card on a dark, plain surface, out of its sleeve, under even light.</div>
+        <div><b>02</b>Line it up in the guide; it captures by itself.</div>
+        <div><b>03</b>Check the lines, confirm any flagged wear, save it to your binder.</div>
+      </div>
+      <button class="btn primary block" id="start" type="button">Grade your first card</button>
+      <button class="btn block" id="open-demo" type="button">See an example result</button>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="prefs" class="view" hidden>
+    <div class="panel">
+      <h2>Prices</h2>
+      <p class="small muted">Free: raw prices from TCGdex (TCGplayer US$, Cardmarket €), and an estimated PSA 9 and PSA 10 value worked out from the raw price.</p>
+      <div class="row" style="gap:8px;flex-wrap:nowrap;margin:6px 0">
+        <div class="field" style="flex:1;margin:0"><label for="fee-grade">Grading fee per card (US$)</label><input id="fee-grade" inputmode="decimal"></div>
+        <div class="field" style="flex:1;margin:0"><label for="fee-other">Other costs per card (US$)</label><input id="fee-other" inputmode="decimal" placeholder="shipping, insurance"></div>
+      </div>
+      <p class="small muted" id="fee-note"></p>
+      <details><summary class="small">Optional: real graded prices (paid PriceCharting key)</summary>
+        <div class="field" style="margin-top:8px"><label for="pc-token">PriceCharting API key</label><input id="pc-token" autocomplete="off" spellcheck="false" placeholder="Paste your key"></div>
+        <div class="row"><button class="btn" id="pc-save" type="button">Save key</button><span class="small muted" id="pc-status"></span></div>
+      </details>
+    </div>
+    <div class="panel">
+      <h2>Your data</h2>
+      <p class="small muted" id="data-status">Cards, photos and lines are kept on this phone only.</p>
+      <button class="btn" id="wipe" type="button">Delete all saved cards</button>
+    </div>
+    <div class="panel">
+      <details>
+        <summary>Where the grade numbers come from</summary>
+        <ul id="sources"></ul>
+      </details>
+    </div>
+    <p class="small muted center">PreGrade · estimates from photos, not a grading service. Not affiliated with any grading company or card publisher.</p>
+  </section>
+
+  <!-- CAPTURE -->
+  <section id="capture" class="view" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="cap-title">Photograph the front</h2>
+      <button class="btn ghost" id="skip-back" type="button" hidden>Skip back</button>
+    </div>
+
+    <div id="live" hidden>
+      <div class="panel" style="padding:10px">
+        <div class="stage"><canvas id="live-cv"></canvas><div class="say" id="say">Starting camera…</div></div>
+        <div class="checks" id="checks"></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="row" style="gap:10px"><label class="switch"><input type="checkbox" id="auto" checked> Auto</label><div class="seg small" id="zoom-seg"><button type="button" data-z="1" class="on">1×</button><button type="button" data-z="2">2×</button></div></div>
+          <button class="shutter" id="shoot" type="button" aria-label="Take photo"></button>
+          <button class="btn" id="use-file" type="button">Use a photo</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="nolive" class="panel">
+      <p class="small muted" id="nolive-msg">Live camera guidance isn't available in this viewer. Take the photo with your camera; PreGrade checks it straight after and tells you if a retake is needed.</p>
+      <div class="tips">
+        <div class="tip">
+          <svg viewBox="0 0 120 54" aria-hidden="true"><rect x="0" y="0" width="120" height="54" rx="8" fill="#23272E"/><rect x="44" y="6" width="30" height="42" rx="3" fill="#F2C531"/><rect x="48" y="10" width="22" height="34" rx="2" fill="#7BB28A"/></svg>
+          <b>Dark, plain background</b><span class="muted">Whitening on corners shows up against it.</span>
+        </div>
+        <div class="tip">
+          <svg viewBox="0 0 120 54" aria-hidden="true"><rect width="120" height="54" rx="8" fill="#F6F7F4"/><rect x="44" y="12" width="30" height="36" rx="3" fill="#F2C531"/><path d="M20 4 L44 30 M100 4 L74 30" stroke="#A86400" stroke-width="2" stroke-dasharray="3 3"/><circle cx="20" cy="6" r="5" fill="#F2C531"/><circle cx="100" cy="6" r="5" fill="#F2C531"/></svg>
+          <b>Even light, no glare</b><span class="muted">Light from two sides, not straight above.</span>
+        </div>
+        <div class="tip">
+          <svg viewBox="0 0 120 54" aria-hidden="true"><rect width="120" height="54" rx="8" fill="#F6F7F4"/><rect x="40" y="4" width="40" height="8" rx="2" fill="#14171D"/><path d="M60 12 V22" stroke="#1F3FD1" stroke-width="2"/><rect x="45" y="24" width="30" height="26" rx="3" fill="#F2C531"/></svg>
+          <b>Phone flat above</b><span class="muted">Parallel to the card, card upright.</span>
+        </div>
+        <div class="tip">
+          <svg viewBox="0 0 120 54" aria-hidden="true"><rect width="120" height="54" rx="8" fill="#F6F7F4"/><path d="M38 6 h-6 v6 M82 6 h6 v6 M38 48 h-6 v-6 M82 48 h6 v-6" stroke="#1F3FD1" stroke-width="2" fill="none"/><rect x="38" y="8" width="44" height="38" rx="3" fill="#F2C531"/></svg>
+          <b>Fill the frame</b><span class="muted">Leave a thin margin of background all round.</span>
+        </div>
+      </div>
+      <button class="btn primary block" id="take" type="button">Take photo</button>
+      <button class="btn block" id="pick" type="button">Choose from photos</button>
+    </div>
+    <input type="file" id="f-cam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="f-pick" accept="image/*" hidden>
+  </section>
+
+  <!-- REVIEW -->
+  <section id="review" class="view" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="rv-title">Check the front borders</h2>
+      <span class="pill" id="rv-auto">Auto-detected</span>
+    </div>
+    <div class="row small muted" id="rv-stage" style="margin-top:-10px">
+    </div>
+    <ul class="notes" id="rv-notes"></ul>
+    <div class="panel" style="padding:10px;gap:10px">
+      <div class="rvwrap" id="rvwrap">
+        <canvas class="main" id="rv"></canvas>
+        <canvas class="loupe" id="loupe" width="256" height="256"></canvas>
+      </div>
+      <p class="small muted" id="rv-help"></p>
+      <label class="switch small" id="enh-wrap"><input type="checkbox" id="enh" checked> Enhance close-ups</label>
+      <div id="ol-tools" class="tools">
+        <div class="ctiles">
+          <button class="ctile" id="ctb-0" type="button"><canvas id="ct-0" width="240" height="240"></canvas><span>Top-left</span></button>
+          <button class="ctile" id="ctb-1" type="button"><canvas id="ct-1" width="240" height="240"></canvas><span>Top-right</span></button>
+          <button class="ctile" id="ctb-3" type="button"><canvas id="ct-3" width="240" height="240"></canvas><span>Bottom-left</span></button>
+          <button class="ctile" id="ctb-2" type="button"><canvas id="ct-2" width="240" height="240"></canvas><span>Bottom-right</span></button>
+        </div>
+        <p class="small muted tile-hint">Tap a corner. One finger moves it; two fingers zoom and slide along the edge.</p>
+        <div class="dpad"><span class="small" id="dp-name"></span>
+          <div class="dpad-keys"><button class="btn" id="dp-u" type="button" aria-label="Move up">▲</button><button class="btn" id="dp-l" type="button" aria-label="Move left">◀</button><button class="btn" id="dp-d" type="button" aria-label="Move down">▼</button><button class="btn" id="dp-r" type="button" aria-label="Move right">▶</button></div>
+        </div>
+      </div>
+      <div id="bd-tools" class="tools">
+        <div class="legend" id="line-legend"><span style="--c:#19C163">Card edge (outer)</span><span style="--c:#2F55FF">Print border edge (inner)</span><span style="--c:#F2C531">Close-up area</span><span style="--c:#BDBDBD">White ▼ markers: sharpest colour change</span></div>
+        <div class="seg" id="cu-sides"><button type="button" data-k="L">Left</button><button type="button" data-k="R">Right</button><button type="button" data-k="T">Top</button><button type="button" data-k="B">Bottom</button></div>
+        <canvas id="cu" width="600" height="360"></canvas>
+        <div class="row" style="justify-content:space-between;gap:8px">
+          <div class="seg small" id="cu-pos"><button type="button">Top</button><button type="button">Middle</button><button type="button">Bottom</button></div>
+        </div>
+        <div class="row" style="justify-content:space-between;gap:8px">
+          <div class="seg small" id="cu-line"><button type="button" data-t="o">Card edge</button><button type="button" data-t="i">Border</button></div>
+          <div class="seg small zoomseg" id="cu-zoom"><button type="button" data-d="-1" aria-label="Zoom out">−</button><button type="button" id="cz-val" disabled>1×</button><button type="button" data-d="1" aria-label="Zoom in">+</button></div>
+        </div>
+        <div class="nudge" id="nudge"><span id="nudge-name" class="small"></span><div class="row" style="gap:6px"><button class="btn" id="nudge-minus" type="button">◀ 0.05 mm</button><button class="btn" id="nudge-plus" type="button">0.05 mm ▶</button></div></div>
+      <div class="readout" id="readout"></div>
+      <div class="ratios" id="ratios"></div>
+      </div>
+    </div>
+    <div class="row minor">
+      <button class="btn" id="rv-retake" type="button">Retake photo</button>
+      <button class="btn" id="rv-reset" type="button">Reset lines</button>
+    </div>
+    <div class="row minor" id="ol-bar" hidden>
+      <button class="btn" id="ol-outer" type="button">Outline on the inner frame? Snap outward</button>
+    </div>
+    <!-- step navigation: back on the left, next on the right, same place on every step -->
+    <div class="stepnav">
+      <button class="btn" id="rv-outline" type="button">‹ Corners</button>
+      <button class="btn" id="ol-retake" type="button">‹ Retake</button>
+      <button class="btn" id="ol-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="ol-apply" type="button">Next: borders</button>
+      <button class="btn primary" id="rv-next" type="button">Next: back of card</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="view" hidden>
+    <div class="cardhead">
+      <div class="ch-img"><canvas id="ch-canvas" width="240" height="335"></canvas><div class="seg small" id="ch-side"><button type="button" data-s="front" class="on">Front</button><button type="button" data-s="back">Back</button></div></div>
+      <div class="ch-info">
+        <input id="cardname" class="titleinput" placeholder="Name this card" aria-label="Card name">
+        <span class="small muted" id="ch-ref"></span>
+        <span class="saved-state" id="ch-saved" hidden></span>
+        <div class="ch-chips" id="ch-chips"></div>
+      </div>
+    </div>
+    <div class="panel call">
+      <span class="tag-ex" id="res-ex" hidden>Example · synthetic demo card</span>
+      <div class="big" id="call"></div>
+      <p class="muted small" id="call-why"></p>
+    </div>
+    <div class="panel border-call" id="bl" hidden>
+      <b id="bl-title"></b>
+      <p class="small" id="bl-why" style="margin:6px 0 10px"></p>
+      <div class="small muted" id="bl-cos" style="margin-bottom:10px"></div>
+      <button class="btn" id="bl-fix" type="button"></button>
+    </div>
+
+    <div class="panel">
+      <h2>Estimated grades</h2>
+      <div class="tablewrap"><table id="verdict"></table></div>
+      <p class="small muted" id="verdict-note"></p>
+    </div>
+
+    <div class="panel" id="price-panel">
+      <div class="row" style="justify-content:space-between"><h2>Market value</h2><button class="btn ghost small" id="price-refresh" type="button" hidden>Refresh</button></div>
+      <div id="price-body"></div>
+    </div>
+
+    <div class="panel">
+      <h2>What was measured</h2>
+      <div class="tablewrap"><table id="factors"></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2>Check what was flagged <span class="small muted" id="defect-count"></span></h2>
+        <label class="switch small"><input type="checkbox" id="show-mask" checked> Highlight</label>
+      </div>
+      <p class="small muted">Look at your card in hand under a lamp. Keep what you can see, dismiss what you can't. Grades update straight away.</p>
+      <div class="legend"><span style="--c:#E0249A">Whitening</span><span style="--c:#10B5D6">Spot or scratch in border</span><span style="--c:#F2A900">Glare</span></div>
+      <div class="cards" id="cards"></div>
+      <div id="defects" class="defects"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Surface: what you see in hand</h2>
+      <p class="small muted">Tilt the card under a lamp. Photos miss dents and fine scratches, so tick anything you find and the grades update.</p>
+      <div class="checklist" id="flags"></div>
+    </div>
+
+    <div class="panel" id="ai-panel" hidden>
+      <h2>Second opinion from Claude</h2>
+      <p class="small muted">Sends the straightened front and back plus corner close-ups to Claude, which looks for scratches, print lines, dents and wear the measurements can't see.</p>
+      <button class="btn" id="ai-go" type="button">Ask Claude to inspect</button>
+      <div id="ai-out"></div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <button class="btn" id="edit-front" type="button">Adjust front lines</button>
+        <button class="btn" id="edit-back" type="button">Adjust back lines</button>
+      </div>
+      <button class="btn danger block" id="delete-card" type="button" hidden>Delete from binder</button>
+    </div>
+    <div class="savebar" id="savebar"><button class="btn primary block" id="save" type="button">Save to binder</button></div>
+    <p class="small muted">Estimates from photos, not a grading service. Graders look at the card under magnification and can see things a phone camera can't.</p>
+  </section>
+</div>
+<nav class="tabs" id="tabs" aria-label="Main">
+  <button type="button" data-tab="binder" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Binder</span></button>
+  <button type="button" data-tab="grade" class="tab-grade"><span class="tg-dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.3-2h5.2l1.3 2h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.3" r="3.4"/></svg></span><span>Grade</span></button>
+  <button type="button" data-tab="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg><span>Settings</span></button>
+</nav>
+<div class="sheet-bg" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-text"><p id="sheet-text"></p><div class="sheet-btns"><button class="btn" id="sheet-cancel" type="button">Cancel</button><button class="btn primary" id="sheet-ok" type="button">OK</button></div></div></div>
+<div class="busy" id="busy" hidden><span class="spin"></span><span id="busy-msg">Measuring…</span></div>
+
+<script id="cv-src">/*@CV*/</script>
+<script>/*@GRADE*/</script>
+<script>/*@DEMO*/</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const MAXDIM = 2200;
+const state = { step: 'front', sides: { front: null, back: null }, flags: {}, ai: null, aiPoints: null, useAi: false, demo: false, editing: false, savedId: null };
+let sampleApi = null;
+
+/* ---------- navigation ---------- */
+const VIEWS = ['binder', 'prefs', 'capture', 'review', 'results'];
+let curView = 'binder';
+function inFlow() { return curView === 'capture' || curView === 'review' || (curView === 'results' && !state.savedId && !state.demo); }
+function show(view) {
+  curView = view;
+  for (const v of VIEWS) $('#' + v).hidden = v !== view;
+  if (view !== 'capture') stopCamera();
+  updateNav();
+  window.scrollTo(0, 0);
+}
+function updateNav() {
+  const v = curView, side = state.step === 'back' ? 'back' : 'front', flow = inFlow();
+  document.body.classList.toggle('flow', flow);
+  const titles = { binder: 'Binder', prefs: 'Settings', capture: `Photograph the ${side}`, review: `${rv.outline ? 'Outline' : 'Borders'} · ${side}`, results: state.savedId ? (state.name || 'Card') : state.demo ? 'Example' : 'Grades' };
+  $('#nav-title').textContent = v === 'binder' ? '' : (titles[v] || 'PreGrade');
+  $('#nav-back').hidden = v === 'binder' || v === 'prefs';
+  $('#nav-back-label').textContent = v === 'results' && (state.savedId || state.demo) ? 'Binder' : v === 'capture' && state.step === 'front' && !state.sides.front ? 'Cancel' : 'Back';
+  const tab = v === 'prefs' ? 'prefs' : flow ? 'grade' : 'binder';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const prog = $('#progress'); prog.hidden = !flow;
+  const c = v === 'results' ? 2 : side === 'back' ? 1 : 0;
+  prog.querySelectorAll('i').forEach((i, k) => i.className = k < c ? 'done' : k === c ? 'on' : '');
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+function busy(msg) { $('#busy-msg').textContent = msg || 'Measuring…'; $('#busy').hidden = !msg; }
+let sheetResolve = null;
+function ask(text, ok) {
+  $('#sheet-text').textContent = text; $('#sheet-ok').textContent = ok || 'OK'; $('#sheet').hidden = false;
+  return new Promise(r => { sheetResolve = r; });
+}
+function closeSheet(v) { $('#sheet').hidden = true; if (sheetResolve) { const r = sheetResolve; sheetResolve = null; r(v); } }
+let toastT = 0;
+function toast(msg) {
+  let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function hasUnsavedFlow() { return !!(state.sides.front && !state.savedId && !state.demo); }
+// One step back, wherever you are. Used by the back button, Android's back button and the iOS back swipe (through history).
+async function goBack() {
+  const v = curView;
+  if (!$('#sheet').hidden) { closeSheet(false); return; }
+  if (v === 'prefs') return showBinder();
+  if (v === 'results') {
+    if (state.savedId || state.demo) {
+      if (state.dirty && state.savedId && !await ask('Leave without saving your changes to this card?', 'Leave')) return;
+      return showBinder();
+    }
+    state.editing = false; state.step = state.sides.back ? 'back' : 'front'; return openReview('borders');
+  }
+  if (v === 'review') {
+    if (state.editing) { state.editing = false; return openResults(); }
+    if (rv.outline) return openCapture(state.step);
+    rv.outline = true; rv.firstOutline = true; rv.olQuad = cur().quad.map(p => p.slice()); return setOutlineUi();
+  }
+  if (v === 'capture') {
+    // Came here with Retake: back keeps the earlier photo. Came here by going back from that photo: back means "undo the photo".
+    if (state.sides[state.step] && state.retake) return openReview('outline');
+    if (state.sides[state.step]) state.sides[state.step] = null;
+    if (state.step === 'back') { state.step = 'front'; return openReview('borders'); }
+    return showBinder();
+  }
+}
+function pushNav() { try { history.pushState({ pg: 1 }, '', '#app'); } catch (e) {} }
+window.addEventListener('popstate', () => { if (curView === 'binder') return; goBack(); pushNav(); });
+
+/* ---------- storage (IndexedDB on this device; memory if unavailable) ---------- */
+const DB = {
+  db: undefined, mem: new Map(),
+  open() {
+    if (this.db !== undefined) return Promise.resolve(this.db);
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('pregrade', 1);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('cards')) r.result.createObjectStore('cards', { keyPath: 'id' }); };
+        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onerror = () => { this.db = null; res(null); };
+      } catch (e) { this.db = null; res(null); }
+    });
+  },
+  async tx(mode, fn) {
+    const db = await this.open(); if (!db) return fn(null);
+    return new Promise(res => { try { const t = db.transaction('cards', mode), st = t.objectStore('cards'), out = fn(st); t.oncomplete = () => res(out && 'result' in out ? out.result : true); t.onerror = () => res(null); t.onabort = () => res(null); } catch (e) { res(null); } });
+  },
+  async all() { const db = await this.open(); if (!db) return [...this.mem.values()]; return (await this.tx('readonly', st => st.getAll())) || []; },
+  async get(id) { const db = await this.open(); if (!db) return this.mem.get(id); return this.tx('readonly', st => st.get(id)); },
+  async put(rec) { const db = await this.open(); if (!db) { this.mem.set(rec.id, rec); return true; } return !!(await this.tx('readwrite', st => { st.put(rec); return null; })); },
+  async del(id) { const db = await this.open(); if (!db) { this.mem.delete(id); return true; } return !!(await this.tx('readwrite', st => { st.delete(id); return null; })); },
+  async clear() { const db = await this.open(); if (!db) { this.mem.clear(); return true; } return !!(await this.tx('readwrite', st => { st.clear(); return null; })); }
+};
+// Cards saved by older versions (summary only, no photos) move into the binder once.
+async function migrateLegacy() {
+  let old = []; try { old = JSON.parse(localStorage.getItem('pregrade.history.v1') || '[]'); } catch (e) {}
+  if (!old.length) return;
+  for (const e of old) await DB.put({ id: 'legacy-' + e.id, created: Date.parse(e.date) || Date.now(), updated: Date.parse(e.date) || Date.now(), name: e.name || '', thumb: e.thumb, legacy: true,
+    summary: { psa: +(String((e.grades[0] || [])[1] || '').match(/\d+(\.\d)?/) || [0])[0] || null, grades: e.grades.map(g => [g[0], String(g[1]).replace(/^[A-Za-z\-\/+ ]+(?=\d)/, '')]), cent: e.cent }, sides: null });
+  try { localStorage.removeItem('pregrade.history.v1'); } catch (e) {}
+}
+
+/* ---------- binder ---------- */
+async function showBinder() { show('binder'); await renderBinder(); }
+function recValue(r) { return r.price && r.price.rawUsd ? r.price.rawUsd : 0; }
+async function renderBinder() {
+  const all = await DB.all(), q = $('#b-search').value.trim().toLowerCase(), sort = $('#b-sort').value;
+  let list = all.filter(r => !q || `${r.name || ''} ${r.ref ? r.ref.name + ' ' + (r.ref.setName || '') : ''}`.toLowerCase().includes(q));
+  const by = { new: (a, b) => (b.created || 0) - (a.created || 0), grade: (a, b) => ((b.summary || {}).psa || 0) - ((a.summary || {}).psa || 0), value: (a, b) => recValue(b) - recValue(a), name: (a, b) => (a.name || '~').localeCompare(b.name || '~') };
+  list.sort(by[sort] || by.new);
+  const total = all.reduce((s, r) => s + recValue(r), 0), priced = all.filter(r => recValue(r)).length;
+  $('#b-stats').textContent = all.length ? `${all.length} card${all.length > 1 ? 's' : ''}${priced ? ` · about US$${total < 100 ? total.toFixed(2) : total.toFixed(0)} raw value (${priced} priced)` : ''}` : 'No cards yet';
+  $('#b-empty').hidden = all.length > 0; $('#b-tools').hidden = all.length === 0;
+  const pages = $('#b-pages'), dots = $('#b-dots'); pages.innerHTML = ''; dots.innerHTML = '';
+  if (!all.length) return;
+  const n = Math.max(1, Math.ceil((list.length + 1) / 9));
+  for (let p = 0; p < n; p++) {
+    const page = document.createElement('div'); page.className = 'page';
+    for (let k = 0; k < 9; k++) {
+      const r = list[p * 9 + k], b = document.createElement('button'); b.type = 'button';
+      if (r) {
+        b.className = 'pocket filled'; b.setAttribute('aria-label', r.name || 'Unnamed card');
+        const g = (r.summary && r.summary.grades || []).find(x => x[0] === 'PSA');
+        b.innerHTML = `<img alt="" src="${esc(r.thumb || '')}">${g ? `<span class="pchip">PSA ${esc(g[1])}</span>` : ''}${recValue(r) ? `<span class="pval">$${recValue(r) < 10 ? recValue(r).toFixed(2) : recValue(r).toFixed(0)}</span>` : ''}<span class="pname">${esc(r.name || '')}</span>`;
+        b.onclick = () => openSaved(r.id);
+      } else if (p * 9 + k === list.length && !q) {
+        b.className = 'pocket add'; b.innerHTML = '<span>+</span><small>Grade a card</small>'; b.onclick = startFlow;
+      } else { b.className = 'pocket'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+      page.append(b);
+    }
+    pages.append(page);
+    const d = document.createElement('i'); if (!p) d.className = 'on'; dots.append(d);
+  }
+  dots.hidden = n < 2;
+  pages.onscroll = () => { const i = Math.round(pages.scrollLeft / pages.clientWidth); dots.querySelectorAll('i').forEach((d, j) => d.className = j === i ? 'on' : ''); };
+}
+
+/* ---------- saving and opening cards ---------- */
+function thumb(s) { const c = canvasOf(CV.W, CV.H); putImg(c, s.canon); const t = canvasOf(180, 252); t.getContext('2d').drawImage(c, 0, 0, 180, 252); return t.toDataURL('image/jpeg', 0.8); }
+async function sideRecord(s) {
+  const k = Math.min(1, 1800 / Math.max(s.photo.width, s.photo.height)), c = canvasOf(Math.round(s.photo.width * k), Math.round(s.photo.height * k));
+  c.getContext('2d').drawImage(s.photo, 0, 0, c.width, c.height);
+  const sc = p => [p[0] * k, p[1] * k];
+  return { photo: await toBlob(c, 0.9), quad: s.quad.map(sc), quadAuto: (s.quadAuto || s.quad).map(sc), b: Object.assign({}, s.b), bAuto: Object.assign({}, s.bAuto || s.b), dismiss: Object.assign({}, s.dismiss || {}) };
+}
+async function loadSide(sr) {
+  let src;
+  try { src = await createImageBitmap(sr.photo); }
+  catch (e) { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(sr.photo); }); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, c = canvasOf(w, h), x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const img = x.getImageData(0, 0, w, h), quad = sr.quad.map(p => p.slice());
+  const s = { img, photo: c, quad, det: { ok: true, conf: 1, quad, edgeWidthMm: null, stats: CV.quadStats(quad) }, auto: true };
+  measure(s, true);
+  s.b = Object.assign({}, sr.b); s.bAuto = Object.assign({}, sr.bAuto); s.quadAuto = sr.quadAuto.map(p => p.slice()); s.dismiss = Object.assign({}, sr.dismiss || {});
+  s.view = null; analyze(s); return s;
+}
+async function saveCard() {
+  const F = state.sides.front; if (!F || state.demo) return;
+  state.name = $('#cardname').value.trim();
+  busy('Saving…'); await nextFrame();
+  let ok = false, rec;
+  try {
+    const est = compute();
+    rec = { id: state.savedId || 'c' + Date.now(), created: state.created || Date.now(), updated: Date.now(), name: state.name, ref: state.ref || null, price: state.price || null,
+      flags: state.flags, ai: state.ai, aiPoints: state.aiPoints, useAi: state.useAi,
+      summary: { psa: est.results[0].grade, best: `${est.best.co} ${est.best.label}`, grades: est.results.map(r => [r.co, r.co === 'TAG' ? String(r.score) : GRADE.fmt(r.grade)]), cent: [F.cent.worst, state.sides.back ? state.sides.back.cent.worst : null] },
+      thumb: thumb(F), sides: { front: await sideRecord(F), back: state.sides.back ? await sideRecord(state.sides.back) : null } };
+    ok = await DB.put(rec);
+  } catch (e) { ok = false; }
+  busy('');
+  if (!ok) { toast('Couldn\'t save on this device'); return; }
+  const first = !state.savedId;
+  state.savedId = rec.id; state.created = rec.created; state.updated = rec.updated; state.dirty = false;
+  toast(first ? 'Saved to your binder' : 'Changes saved');
+  openResults();
+}
+async function openSaved(id) {
+  busy('Opening…'); await nextFrame();
+  let rec;
+  try { rec = await DB.get(id); } catch (e) { rec = null; }
+  if (!rec) { busy(''); toast('Couldn\'t open that card'); return; }
+  if (!rec.sides || !rec.sides.front) {
+    busy('');
+    if (await ask(`"${rec.name || 'This card'}" was saved by an older version without its photos, so it can't be reopened. Delete it from the binder?`, 'Delete')) { await DB.del(id); renderBinder(); }
+    return;
+  }
+  try {
+    const front = await loadSide(rec.sides.front), back = rec.sides.back ? await loadSide(rec.sides.back) : null;
+    Object.assign(state, { sides: { front, back }, flags: rec.flags || {}, ai: rec.ai || null, aiPoints: rec.aiPoints || null, useAi: !!rec.useAi, demo: false, editing: false,
+      savedId: rec.id, created: rec.created, updated: rec.updated || rec.created, name: rec.name || '', ref: rec.ref || null, price: rec.price || null, dirty: false, chSide: 'front', idTried: null, idGuess: null, idChoices: null });
+  } catch (e) { busy(''); toast('Couldn\'t open that card'); return; }
+  busy(''); openResults();
+}
+async function deleteCard() {
+  if (!state.savedId) return;
+  if (!await ask(`Delete "${state.name || 'this card'}" and its photos from your binder?`, 'Delete')) return;
+  await DB.del(state.savedId); state.savedId = null; state.dirty = false; toast('Deleted'); showBinder();
+}
+// Save bar: shown only when there is something to save. A saved card with no changes shows a quiet "Saved" line instead.
+function updateSaveBar() {
+  const bar = $('#savebar'), need = !state.demo && (!state.savedId || state.dirty);
+  if (need && bar.hidden) { bar.classList.remove('slide'); void bar.offsetWidth; bar.classList.add('slide'); }
+  bar.hidden = !need;
+  $('#save').textContent = state.savedId ? 'Save changes' : 'Save to binder';
+  const tag = $('#ch-saved'); tag.hidden = !state.savedId || state.dirty || state.demo;
+  if (state.savedId) tag.textContent = 'Saved in binder' + (state.updated ? ' · ' + new Date(state.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
+}
+function markDirty() { if (state.savedId) { state.dirty = true; updateSaveBar(); } }
+
+/* ---------- card header on the results page ---------- */
+function renderCardHead() {
+  const side = state.chSide === 'back' && state.sides.back ? 'back' : 'front', s = state.sides[side], c = $('#ch-canvas');
+  const src = canvasOf(CV.W, CV.H); putImg(src, s.canon); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  $('#ch-side').hidden = !state.sides.back;
+  document.querySelectorAll('#ch-side button').forEach(b => b.classList.toggle('on', b.dataset.s === side));
+  const r = state.ref;
+  $('#ch-ref').textContent = r ? `${r.name} · ${r.setName || ''} ${r.number || ''}`.trim() : state.demo ? 'Synthetic demo card' : 'Not linked to a card yet (see Market value)';
+  const est = state.est || compute(), psa = est.results[0];
+  $('#ch-chips').innerHTML = `<span class="chip">PSA ${GRADE.fmt(psa.grade)}</span><span class="chip">Best: ${esc(est.best.co)} ${esc(est.best.label)}</span>` + (state.price && state.price.rawUsd ? `<span class="chip">~US$${state.price.rawUsd.toFixed(2)} raw</span>` : '');
+}
+
+/* ---------- prices ---------- */
+// Raw prices: TCGdex (free, no key; TCGplayer USD + Cardmarket EUR, each with its own "updated" date).
+// Prices by grade: PriceCharting API with the user's own key (pennies; fields per grade, see PC_ROWS).
+const PC_ROWS = [
+  ['PSA 10', 'manual-only-price'], ['BGS 10 Black Label', 'condition-20-price'], ['BGS 10', 'bgs-10-price'], ['CGC 10 Pristine', 'condition-19-price'], ['CGC 10', 'condition-17-price'],
+  ['SGC 10', 'condition-18-price'], ['TAG 10', 'condition-21-price'], ['Grade 9.5 (any company)', 'box-only-price'], ['Grade 9 (any company)', 'graded-price'],
+  ['Grade 8–8.5 (any company)', 'new-price'], ['Grade 7–7.5 (any company)', 'cib-price'], ['Ungraded', 'loose-price']];
+function pcRowFor(co, grade, label) {
+  if (co === 'BGS' && /Black/.test(label)) return 'condition-20-price';
+  if (/Pristine/.test(label) && co === 'CGC') return 'condition-19-price';
+  if (grade >= 10) return { PSA: 'manual-only-price', BGS: 'bgs-10-price', CGC: 'condition-17-price', SGC: 'condition-18-price', TAG: 'condition-21-price' }[co];
+  if (grade >= 9.5) return 'box-only-price'; if (grade >= 9) return 'graded-price'; if (grade >= 8) return 'new-price'; if (grade >= 7) return 'cib-price'; return null;
+}
+const pcToken = () => { try { return localStorage.getItem('pregrade.pc') || ''; } catch (e) { return ''; } };
+const money = (v, cur) => v == null || isNaN(v) ? '—' : (cur === 'EUR' ? '€' : 'US$') + Number(v).toFixed(2);
+const fmtDate = d => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
+const NET_MSG = 'Couldn\'t reach the price service. Check your connection. Inside the Claude app, prices can\'t load: open drunkpuppy-studio.github.io/card-grader instead.';
+async function fetchJson(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+async function searchCards(name, num) {
+  let list = await fetchJson('https://api.tcgdex.net/v2/en/cards?name=' + encodeURIComponent(name));
+  if (!Array.isArray(list)) list = [];
+  const n = String(num || '').split('/')[0].replace(/^0+/, '');
+  if (n) list = list.filter(c => String(c.localId).replace(/^0+/, '') === n).concat(list.filter(c => String(c.localId).replace(/^0+/, '') !== n));
+  return list.slice(0, 30);
+}
+/* ---------- recognise the card from the photo (on-device OCR, nothing uploaded) ---------- */
+let ocrWorker = null;
+async function ocr() {
+  if (ocrWorker) return ocrWorker;
+  if (!window.Tesseract) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => bad(new Error('ocr load')); document.head.append(sc); });
+  ocrWorker = await Tesseract.createWorker('eng', 1);
+  await ocrWorker.setParameters({ tessedit_pageseg_mode: '6' });
+  return ocrWorker;
+}
+// A band of the straightened card, re-sampled from the original photo at full resolution, greyed and contrast-stretched.
+// A band of the straightened card, re-sampled from the original photo at full resolution.
+// mode 'gray': contrast-stretched grey; 'dark': keep only dark ink (black names on holo); 'light': keep only white ink (white numbers).
+function cardBand(s, fx0, fy0, fx1, fy1, f, mode, th) {
+  const Hm = canonToPhoto(s);
+  const x0 = fx0 * CV.W, y0 = fy0 * CV.H, x1 = fx1 * CV.W, y1 = fy1 * CV.H, ow = Math.round((x1 - x0) * f), oh = Math.round((y1 - y0) * f);
+  const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => CV.applyH(Hm, p[0], p[1]));
+  const im = CV.warp(s.img, q, ow, oh), d = im.data, n = ow * oh, v = new Float32Array(n);
+  for (let i = 0; i < n; i++) v[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  const srt = Array.from(v).sort((a, b) => a - b), lo = srt[Math.floor(n * 0.02)], hi = srt[Math.floor(n * 0.98)];
+  const out = new ImageData(ow, oh);
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const t = mode === 'dark' ? (mx < th ? 0 : 255) : mode === 'light' ? (mn > th && mx - mn < 60 ? 0 : 255) : (v[i] - lo) * 255 / Math.max(1, hi - lo);
+    out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = t; out.data[i * 4 + 3] = 255;
+  }
+  const c = canvasOf(ow, oh); c.getContext('2d').putImageData(out, 0, 0); return c;
+}
+const STOP = /^(item|trainer|basic|stage|stage1|stage2|supporter|stadium|tool|pokemon|pok[eé]mon|tool|energy|hp|evolves|from|ex|v|vmax|vstar|gx|ace|spec)$/i;
+function nameGuesses(text) {
+  // Card names are capitalised words ("Raikou", "Ultra Ball", "Gengar ex"); OCR junk mostly isn't.
+  const out = [], t = text.replace(/[@€©]X\b/g, ' ex').replace(/\b([A-Z][a-z]{1,})\s([a-z]{2,})\b/g, '$1$2');   // "Rai kou" -> "Raikou"
+  for (const m of t.matchAll(/[A-Z][a-zà-ÿ'’.\-]{2,}(?:\s+[A-Z][a-zà-ÿ'’.\-]{2,})?(?:\s+(?:ex|EX|V|VMAX|VSTAR|GX))?/g)) {
+    const g = m[0].trim(), first = g.split(/\s+/)[0];
+    if (STOP.test(first) || /^(Evolves|Item|Trainer|Basic|Stage|Supporter|Stadium|Ability|Illus)/i.test(first)) continue;
+    out.push(g.replace(/\s+/g, ' ')); if (g.includes(' ')) out.push(first);
+  }
+  return [...new Set(out)].slice(0, 6);
+}
+function editDist(a, b) { a = a.toLowerCase(); b = b.toLowerCase(); const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+async function readCard(s) {
+  const w = await ocr();
+  // Name: black ink first (beats holo sparkle), then plain grey.
+  let names = [], raw = '';
+  for (const [mode, th] of [['gray'], ['dark', 95], ['dark', 125]]) {
+    const t = (await w.recognize(cardBand(s, 0.03, 0.015, 0.82, 0.13, 2, mode, th))).data.text; raw += t + '\n';
+    names = [...new Set(names.concat(nameGuesses(t)))];
+  }
+  names.sort((a, b) => b.replace(/ ex$/, '').length - a.replace(/ ex$/, '').length);   // longer, fuller names first
+  // Collector number "041/182": strict "a/b" first; then a looser read where the slash came out as ) 7 | or l,
+  // which only counts for the usual three-digit form (e.g. 090/128). Several ink modes and bands, stop at the first good read.
+  const strict = t => { const m = t.replace(/[Oo]/g, '0').match(/(?<!\d)(\d{1,3})\s*\/\s*(\d{2,3})(?!\d)/); return m && +m[2] >= 20 && +m[1] <= +m[2] + 80 ? { n: m[1], total: m[2] } : null; };
+  const loose = t => { const m = t.replace(/[Oo]/g, '0').match(/(?<!\d)(\d{3})\s*[)\]|7Il1,]\s*(\d{3})(?!\d)/); return m && +m[2] >= 20 && +m[1] <= +m[2] + 80 ? { n: m[1], total: m[2] } : null; };
+  const tries = [[[0.02, 0.9, 0.58, 0.99], 3, 'gray'], [[0.02, 0.9, 0.58, 0.99], 3, 'dark', 120], [[0.12, 0.925, 0.36, 0.968], 5, 'light', 175],
+    [[0.02, 0.92, 0.5, 0.98], 4, 'light', 150], [[0.42, 0.9, 0.98, 0.99], 3, 'gray'], [[0.12, 0.925, 0.36, 0.968], 5, 'light', 200]];
+  let num = null; const votes = {};
+  await w.setParameters({ tessedit_pageseg_mode: '6' });
+  for (const [b, f, mode, th] of tries) {
+    await w.setParameters({ tessedit_pageseg_mode: b[3] - b[1] < 0.05 ? '7' : '6' });
+    const t = (await w.recognize(cardBand(s, ...b, f, mode, th))).data.text;
+    const a = strict(t); if (a) { num = a; break; }
+    const l = loose(t); if (l) { const k = l.n + '/' + l.total; votes[k] = (votes[k] || 0) + 1; if (votes[k] >= 1 && !num) num = l; }
+  }
+  await w.setParameters({ tessedit_pageseg_mode: '6' });
+  return { names, num, raw };
+}
+// Find the TCGdex card: name + number first, then number alone with the closest name. The set's printed total breaks ties.
+async function identify(found) {
+  const strip = x => String(x).replace(/^0+/, '');
+  // Every printing whose set total matches. Reprints (e.g. 30th Celebration Classic Collection) keep the original
+  // name, number and total, so more than one can match: then the person picks.
+  const pickByTotal = async cands => {
+    const ok = [];
+    for (const c of cands.slice(0, 8)) {
+      try { const d = await fetchJson('https://api.tcgdex.net/v2/en/cards/' + encodeURIComponent(c.id)); c.setName = d.set && d.set.name;
+        if (!found.num || (d.set && d.set.cardCount && (String(d.set.cardCount.official) === strip(found.num.total) || String(d.set.cardCount.total) === strip(found.num.total)))) ok.push(c); } catch (e) {}
+    }
+    if (ok.length > 1) return { many: ok };
+    return ok[0] || (cands.length === 1 && !found.num ? cands[0] : null);
+  };
+  for (const nm of found.names) {
+    let list = []; try { list = await searchCards(nm, found.num ? found.num.n : ''); } catch (e) { continue; }
+    if (!list.length) continue;
+    if (!found.hit) found.hit = nm;   // first guess that is a real card name
+    if (found.num) {
+      const same = list.filter(c => strip(c.localId) === strip(found.num.n) && c.name.toLowerCase().startsWith(nm.toLowerCase().replace(/ ex$/, '')));
+      if (same.length === 1) return same[0];
+      if (same.length > 1) {
+        // Same name and number in more than one set: usually a reprint with a stamp (Celebrations, 30th Celebration
+        // Classic Collection) that keeps the original number and total. A photo can't reliably tell them apart: ask.
+        for (const c of same.slice(0, 8)) { try { const d = await fetchJson('https://api.tcgdex.net/v2/en/cards/' + encodeURIComponent(c.id)); c.setName = d.set && d.set.name; c.okTotal = !!(d.set && d.set.cardCount && String(d.set.cardCount.official) === strip(found.num.total)); } catch (e) {} }
+        return { many: same.slice(0, 8).sort((a, b) => (b.okTotal ? 1 : 0) - (a.okTotal ? 1 : 0)) };
+      }
+    }
+    else if (list.length === 1) return list[0];
+  }
+  if (found.num) {
+    let list = []; for (const v of [found.num.n, strip(found.num.n)]) { try { list = await fetchJson('https://api.tcgdex.net/v2/en/cards?localId=' + encodeURIComponent(v)); } catch (e) {} if (Array.isArray(list) && list.length) break; }
+    if (Array.isArray(list) && found.names.length) {
+      const near = (nm, cn) => { const a = nm.toLowerCase(), b = cn.toLowerCase(); return Math.min(editDist(a, b), a.length >= 3 && b.startsWith(a) ? 1 : 9, b.length >= 3 && a.startsWith(b) ? 1 : 9); };
+      const scored = list.map(c => ({ c, d: Math.min(...found.names.map(nm => near(nm, c.name))) })).filter(x => x.d <= 2).sort((a, b) => a.d - b.d);
+      const c = await pickByTotal(scored.map(x => x.c).slice(0, 8)); if (c) return c;
+    }
+  }
+  return null;
+}
+async function autoIdentify() {
+  const s = state.sides.front; if (!s || state.ref || state.demo || state.idTried) return;
+  state.idTried = 'busy'; renderPrice();
+  let found = null, card = null;
+  try { found = await readCard(s); card = await identify(found); } catch (e) {}
+  if (card && card.many) { state.idTried = 'multi'; state.idGuess = found; state.idChoices = card.many; renderPrice(); return; }
+  state.idTried = card ? 'ok' : 'none'; state.idGuess = found;
+  if (card && !state.ref) {
+    state.ref = { src: 'tcgdex', id: card.id, name: card.name, number: card.localId, image: card.image, auto: true };
+    if (!state.name) { state.name = card.name; $('#cardname').value = card.name; }
+    state.price = null; markDirty(); renderCardHead(); loadPrices();
+    toast(`Recognised: ${card.name} ${card.localId}${found.num ? '/' + found.num.total : ''}`);
+  } else { renderPrice(); const go = $('#ps-go'); if (go && found && found.hit) go.click(); }
+}
+async function loadPrices() {
+  const r = state.ref; if (!r) return;
+  state.priceLoading = true; renderPrice();
+  const p = { fetchedAt: Date.now() };
+  try {
+    const card = await fetchJson('https://api.tcgdex.net/v2/en/cards/' + encodeURIComponent(r.id)), pr = card.pricing || {};
+    const tp = pr.tcgplayer || {}, cm = pr.cardmarket || {};
+    p.tcgplayer = { updated: tp.updated, variants: Object.keys(tp).filter(k => tp[k] && typeof tp[k] === 'object').map(k => ({ name: k, market: tp[k].marketPrice, low: tp[k].lowPrice, mid: tp[k].midPrice })) };
+    p.cardmarket = cm.updated ? { updated: cm.updated, trend: cm.trend, avg30: cm.avg30, trendHolo: cm['trend-holo'], avg30Holo: cm['avg30-holo'] } : null;
+    const vs = p.tcgplayer.variants.filter(v => v.market > 0), pref = ['holofoil', 'holo', 'normal', '1stEditionHolofoil', 'unlimitedHolofoil'];
+    const main = pref.map(n => vs.find(v => v.name === n)).find(Boolean) || vs.sort((a, b) => b.market - a.market)[0];
+    p.rawUsd = main ? main.market : null; p.rawVariant = main ? main.name : null;
+    if (!p.rawUsd && p.cardmarket && p.cardmarket.trend) { p.rawEur = p.cardmarket.trend; }
+    p.setId = card.set && card.set.id || String(r.id).split('-')[0];
+    if (card.set) { r.setName = card.set.name; r.total = card.set.cardCount && card.set.cardCount.official; }
+  } catch (e) { p.rawError = NET_MSG; }
+  const tok = pcToken();
+  if (tok) {
+    try {
+      const q = `${r.name} ${r.number || ''} ${r.setName || ''}`.trim();
+      const j = await fetchJson(`https://www.pricecharting.com/api/products?t=${encodeURIComponent(tok)}&q=${encodeURIComponent(q)}`);
+      if (j.status === 'error') throw new Error(j['error-message'] || 'PriceCharting refused the request');
+      const prod = (j.products || [])[0];
+      if (prod) {
+        const d = await fetchJson(`https://www.pricecharting.com/api/product?t=${encodeURIComponent(tok)}&id=${encodeURIComponent(prod.id)}`);
+        p.pc = { name: d['product-name'] || prod['product-name'], set: d['console-name'] || prod['console-name'], id: prod.id, prices: Object.fromEntries(PC_ROWS.map(([, k]) => [k, d[k] != null ? d[k] / 100 : null])) };
+      } else p.pcError = 'PriceCharting has no match for this card name and number.';
+    } catch (e) { p.pcError = e.message && !/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'PriceCharting: ' + e.message : 'Couldn\'t reach PriceCharting from the app. Its API may not allow requests from a browser; this needs a small server for the store version.'; }
+  }
+  state.price = p; state.priceLoading = false; markDirty(); renderPrice(); renderCardHead();
+}
+function pcLink(r) { return 'https://www.pricecharting.com/search-products?type=prices&q=' + encodeURIComponent(`${r.name} ${r.number || ''}`.trim()); }
+function renderPrice() {
+  const body = $('#price-body'), r = state.ref, p = state.price;
+  $('#price-refresh').hidden = !r || state.priceLoading;
+  if (state.demo) { body.innerHTML = '<p class="small muted">Prices appear here for your own cards once you link them to the card they are.</p>'; return; }
+  if (!r) {
+    const g = state.idGuess, gName = (g && (g.hit || g.names[0])) || state.name || '', gNum = g && g.num ? g.num.n : '';
+    if (state.idTried === 'multi' && state.idChoices) {
+      const L = state.idChoices, c0 = L[0];
+      body.innerHTML = `<p class="small"><b>${esc(c0.name)} ${esc(c0.localId)}</b> was printed more than once with the same number, for example as a reprint with an anniversary stamp. Which one is yours?</p>
+        <div class="pick-grid">${L.map((c, i) => `<button class="pick" type="button" data-i="${i}"><img alt="" loading="lazy" src="${esc(c.image ? c.image + '/low.webp' : '')}" onerror="this.style.visibility='hidden'"><span>${esc(c.setName || String(c.id).split('-')[0])}</span><span class="mono muted">${esc(c.localId)}</span></button>`).join('')}</div>
+        <button class="btn ghost small" id="ps-other" type="button">None of these</button>`;
+      body.querySelectorAll('.pick').forEach(b => b.onclick = () => { const c = L[+b.dataset.i]; state.ref = { src: 'tcgdex', id: c.id, name: c.name, number: c.localId, image: c.image }; if (!state.name) { state.name = c.name; $('#cardname').value = c.name; } state.idTried = 'ok'; state.price = null; markDirty(); renderCardHead(); loadPrices(); });
+      $('#ps-other').onclick = () => { state.idTried = 'none'; renderPrice(); };
+      return;
+    }
+    body.innerHTML = (state.idTried === 'busy' ? '<p class="small muted"><span class="spin"></span> Reading the card name and number from the photo…</p>'
+      : state.idTried === 'none' ? '<p class="small">Couldn\'t match this card from the photo. Check the name and number below, then tap Find card.</p>'
+      : '<p class="small muted">Link this to the card it is to see prices.</p>') + `
+      <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="ps-name" class="search" placeholder="Card name" value="${esc(gName)}" style="flex:2"><input id="ps-num" class="search" placeholder="No. e.g. 041" inputmode="numeric" value="${esc(gNum)}" style="flex:1;min-width:0"></div>
+      <button class="btn block" id="ps-go" type="button">Find card</button><div id="ps-out"></div>`;
+    $('#ps-go').onclick = async () => {
+      const name = $('#ps-name').value.trim() || $('#cardname').value.trim(), num = $('#ps-num').value.trim(), out = $('#ps-out');
+      if (!name) { out.innerHTML = '<p class="small">Type the card\'s name first.</p>'; return; }
+      out.innerHTML = '<p class="small muted"><span class="spin"></span> Searching…</p>';
+      try {
+        const list = await searchCards(name, num);
+        if (!list.length) { out.innerHTML = '<p class="small">No cards found with that name. Check the spelling (English names).</p>'; return; }
+        out.innerHTML = '<div class="pick-grid">' + list.map((c, i) => `<button class="pick" type="button" data-i="${i}"><img alt="" loading="lazy" src="${esc(c.image ? c.image + '/low.webp' : '')}" onerror="this.style.visibility='hidden'"><span>${esc(c.name)}</span><span class="mono muted">${esc(c.localId)} · ${esc(String(c.id).split('-')[0])}</span></button>`).join('') + '</div>';
+        out.querySelectorAll('.pick').forEach(b => b.onclick = () => { const c = list[+b.dataset.i]; state.ref = { src: 'tcgdex', id: c.id, name: c.name, number: c.localId, image: c.image }; if (!state.name) { state.name = c.name; $('#cardname').value = c.name; } state.price = null; markDirty(); renderCardHead(); loadPrices(); });
+      } catch (e) { out.innerHTML = `<p class="small">${esc(NET_MSG)}</p>`; }
+    };
+    return;
+  }
+  let h = `<div class="refrow"><img alt="" src="${esc(r.image ? r.image + '/low.webp' : '')}" onerror="this.style.display='none'"><div><b>${esc(r.name)}</b><div class="small muted">${esc(r.setName || '')} ${esc(r.number || '')}${r.total ? '/' + esc(r.total) : ''}</div><button class="btn ghost small" id="ps-change" type="button">${r.auto ? 'Not this card? Change' : 'Change card'}</button>${r.auto ? '<div class="small muted">Picked from the photo. If yours has an anniversary stamp or is a reprint, tap Change.</div>' : ''}</div></div>`;
+  if (state.priceLoading) h += '<p class="small muted"><span class="spin"></span> Getting prices…</p>';
+  else if (!p) h += '<button class="btn block" id="ps-load" type="button">Get prices</button>';
+  else {
+    if (p.rawError) h += `<p class="small">${esc(p.rawError)}</p>`;
+    else {
+      const rows = [];
+      (p.tcgplayer.variants || []).forEach(v => rows.push([`TCGplayer · ${v.name}`, money(v.market), 'market']));
+      if (p.cardmarket) { if (p.cardmarket.trend) rows.push(['Cardmarket', money(p.cardmarket.trend, 'EUR'), 'trend']); if (p.cardmarket.trendHolo) rows.push(['Cardmarket · holo', money(p.cardmarket.trendHolo, 'EUR'), 'trend']); }
+      h += `<h3>Raw (ungraded)</h3>` + (rows.length ? `<div class="tablewrap"><table><tbody>${rows.map(x => `<tr><td>${esc(x[0])}</td><td class="mono">${x[1]}</td><td class="small muted">${x[2]}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">No raw price listed for this card.</p>');
+      h += `<p class="small muted">Source: TCGdex. TCGplayer as of ${esc(fmtDate(p.tcgplayer.updated) || 'n/a')}${p.cardmarket ? `, Cardmarket as of ${esc(fmtDate(p.cardmarket.updated))}` : ''}. Fetched ${esc(fmtDate(p.fetchedAt))}.</p>`;
+    }
+    h += '<h3>Grade or keep raw?</h3>' + (gradeCall(p) || '<p class="small muted">Needs a raw price to work out.</p>');
+    h += '<h3>By grade</h3>';
+    if (p.pc) {
+      const est = state.est || compute(), mine = {};
+      est.results.forEach(x => { const k = pcRowFor(x.co, x.grade, x.label); if (k) (mine[k] = mine[k] || []).push(`${x.co} ${GRADE.fmt(x.grade)}`); });
+      const mineRows = est.results.map(x => { const k = pcRowFor(x.co, x.grade, x.label); return [x.co, x.label, k ? money(p.pc.prices[k]) : '—']; });
+      h += `<div class="tablewrap"><table><thead><tr><th>Your estimate</th><th></th><th>Price</th></tr></thead><tbody>${mineRows.map(x => `<tr class="mine"><td class="co">${esc(x[0])}</td><td class="grade">${esc(x[1])}</td><td class="mono">${x[2]}</td></tr>`).join('')}</tbody></table></div>`;
+      h += `<details><summary class="small">All grades</summary><div class="tablewrap"><table><tbody>${PC_ROWS.map(([lab, k]) => `<tr class="${mine[k] ? 'mine' : ''}"><td>${esc(lab)}</td><td class="mono">${money(p.pc.prices[k])}</td></tr>`).join('')}</tbody></table></div></details>`;
+      h += `<p class="small muted">Source: PriceCharting (${esc(p.pc.name || '')}, ${esc(p.pc.set || '')}), fetched ${esc(fmtDate(p.fetchedAt))}. Check it's the right card and variant.</p>`;
+    } else {
+      h += estimateBlock(p);
+      if (p.pcError) h += `<p class="small">${esc(p.pcError)}</p>`;
+      h += `<a class="btn block" href="${esc(pcLink(r))}" target="_blank" rel="noopener">Check real graded sales on PriceCharting ↗</a>`;
+    }
+    h += `<p class="small" style="margin:12px 0 6px">See what it really sold for on eBay:</p><div class="row" style="gap:8px">${[['Raw', ''], ['PSA 9', 'PSA 9'], ['PSA 10', 'PSA 10']].map(([l, q]) => `<a class="btn" style="flex:1" href="${esc(ebayLink(r, q))}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}</div>`;
+  }
+  body.innerHTML = h;
+  const ch = $('#ps-change'); if (ch) ch.onclick = () => { state.ref = null; state.price = null; markDirty(); renderPrice(); renderCardHead(); };
+  const ld = $('#ps-load'); if (ld) ld.onclick = loadPrices;
+}
+
+/* ---------- grade or keep raw ---------- */
+// PSA Value tier, the cheapest PSA service open now: US$39.99 per card, up to US$500 declared value
+// (reopened 29 Oct 2026; psacard.com and icv2.com, checked 24 Nov 2026). Editable in Settings.
+const FEE = { psa: 39.99, checked: '24 Nov 2026', cap: 500 };
+function fees() {
+  let g = FEE.psa, o = 0;
+  try { const a = parseFloat(localStorage.getItem('pregrade.fee.grade')), b = parseFloat(localStorage.getItem('pregrade.fee.other')); if (a >= 0) g = a; if (b >= 0) o = b; } catch (e) {}
+  return { grade: g, other: o, total: g + o };
+}
+// Value range [low, high] in US$ for a PSA grade, from PriceCharting when you have a key, else the raw-price multipliers.
+function valueAt(p, g) {
+  const raw = p.rawUsd;
+  if (p.pc) { const k = { 10: 'manual-only', 9: 'graded', 8: 'new', 7: 'cib' }[g]; const v = k && p.pc.prices[k]; if (v) return [v, v, 'PriceCharting']; }
+  if (!raw) return null;
+  const vint = isVintage(p.setId);
+  if (g >= 10) return vint ? [raw * EST.v10[0], raw * EST.v10[1], 'estimate'] : [raw * EST.p10typ[0], raw * EST.p10typ[1], 'estimate'];
+  if (g >= 9) return [raw * EST.p9[0], raw * EST.p9[1], 'estimate'];
+  return [raw * 0.6, raw, 'usually no more than raw'];   // below 9 modern slabs rarely beat a raw copy
+}
+function gradeCall(p) {
+  const raw = p.rawUsd; if (!raw) return '';
+  const est = state.est || compute(), g = est.results[0].grade, bl = borderline(), F = fees();
+  const lo = bl ? bl.psa.worst.grade : g, hi = bl ? bl.psa.best.grade : g, vLo = valueAt(p, lo), vHi = valueAt(p, hi);
+  if (!vLo || !vHi) return '';
+  const pLo = vLo[0] - raw - F.total, pHi = vHi[1] - raw - F.total;
+  const verdict = pHi < 0 ? ['Keep it raw', 'bad'] : pLo > 0 ? ['Worth grading', 'ok'] : ['Your call', 'warn'];
+  const gl = lo === hi ? `PSA ${GRADE.fmt(g)}` : `PSA ${GRADE.fmt(lo)}–${GRADE.fmt(hi)}`;
+  const why = pHi < 0 ? `At ${gl}, a slab is worth about ${money(vHi[1])} at best. That's less than the ${money(raw)} raw price plus ${money(F.total)} in costs.`
+    : pLo > 0 ? `At ${gl}, a slab should be worth about ${money(vLo[0])}–${money(vHi[1])}, more than ${money(raw)} raw plus ${money(F.total)} in costs.`
+    : `At ${gl}, it could go either way: anywhere from ${money(pLo)} to +${money(pHi)} after costs.`;
+  const be = raw + F.total;
+  const rows = [10, 9, 8].map(k => { const v = valueAt(p, k); if (!v) return ''; const a = v[0] - raw - F.total, b = v[1] - raw - F.total, mine = k >= lo && k <= hi;
+    const net = x => `${x >= 0 ? '+' : '−'}${money(Math.abs(x))}`;
+    const capped = v[2] === 'usually no more than raw';
+    return `<tr class="${mine ? 'mine' : ''}"><td class="co">PSA ${k}</td><td class="mono">${capped ? 'up to ' + money(v[1]) : v[0] === v[1] ? money(v[0]) : money(v[0]) + '–' + money(v[1])}</td><td class="mono">${capped ? net(b) + ' or worse' : a === b ? net(a) : net(a) + ' to ' + net(b)}</td></tr>`; }).join('');
+  return `<div class="gcall ${verdict[1]}"><b>${verdict[0]}</b><p class="small" style="margin:4px 0 8px">${esc(why)} A slab has to sell for more than <b>${money(be)}</b> to beat keeping it raw.</p>
+    <div class="tablewrap"><table><thead><tr><th>If it gets</th><th>Slab worth</th><th>vs keeping raw</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small muted">Costs: ${money(F.grade)} grading + ${money(F.other)} other per card (change in Settings). PSA Value tier is ${money(FEE.psa)} for cards up to ${money(FEE.cap)}, checked ${FEE.checked}. Your highlighted grade is this app's estimate; graders are often stricter.</p></div>`;
+}
+function ebayLink(r, q) { return 'https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + encodeURIComponent(`${r.name} ${r.number || ''}${r.total ? '/' + r.total : ''} ${q}`.replace(/\s+/g, ' ').trim()); }
+
+/* Free estimate of graded value from the raw price, using published raw-to-graded multipliers (checked 22 Nov 2026):
+   modern PSA 10 ≈ 2–5× raw, typical 3.4–4.3×; PSA 9 ≈ 1.0–1.1× raw; vintage PSA 10 5–20× and often far more. */
+const EST = { checked: '22 Nov 2026', p10: [2, 5], p10typ: [3.4, 4.3], p9: [1.0, 1.1], v10: [5, 20] };
+function isVintage(setId) { const id = String(setId || '').toLowerCase(); return /^(base|gym|neo|lc|si1|ecard|ex|pop|np|basep|wp)/.test(id); }
+function estimateBlock(p) {
+  const raw = p.rawUsd, est = state.est || compute(), psa = est.results[0].grade;
+  if (!raw) return '<p class="small muted">No raw price to estimate from, so no graded estimate for this card.</p>';
+  const vint = isVintage(p.setId), r10 = vint ? EST.v10 : EST.p10, rng = (a, b) => `${money(raw * a)}–${money(raw * b)}`;
+  const rows = [
+    ['PSA 10', rng(r10[0], r10[1]) + (vint ? '' : `<div class="small muted">typical ${rng(EST.p10typ[0], EST.p10typ[1])}</div>`), `${r10[0]}–${r10[1]}× raw`, psa === 10],
+    ['PSA 9', rng(EST.p9[0], EST.p9[1]), `${EST.p9[0].toFixed(1)}–${EST.p9[1].toFixed(1)}× raw`, psa === 9],
+    ['Raw (ungraded)', money(raw), `TCGplayer ${esc(p.rawVariant || '')}`, false]
+  ];
+  let h = `<div class="tablewrap"><table><thead><tr><th>Grade</th><th>Estimated value</th><th>Basis</th></tr></thead><tbody>${rows.map(x => `<tr class="${x[3] ? 'mine' : ''}"><td class="co">${x[0]}</td><td class="mono">${x[1]}</td><td class="small muted">${x[2]}</td></tr>`).join('')}</tbody></table></div>`;
+  h += psa >= 9 ? `<p class="small">Your PSA estimate (${GRADE.fmt(psa)}) is highlighted.</p>` : `<p class="small">Your PSA estimate is ${GRADE.fmt(psa)}. There's no reliable multiplier below PSA 9; for modern cards those grades usually sell for no more than a raw copy.</p>`;
+  h += `<p class="small muted">Estimate, not a sale price: raw price × typical multipliers from published 2026 market analyses (checked ${EST.checked}). Real prices vary a lot by card${vint ? '. <b>Vintage card:</b> PSA 10 premiums range far wider than this, so treat it as very rough' : ''}${raw < 5 ? '. For cards worth a few dollars raw, multipliers are a poor guide' : ''}.</p>`;
+  return h;
+}
+
+/* ---------- settings ---------- */
+async function showPrefs() {
+  show('prefs');
+  $('#pc-token').value = pcToken(); $('#pc-status').textContent = pcToken() ? 'Key saved on this phone' : '';
+  { const F = fees(); $('#fee-grade').value = F.grade.toFixed(2); $('#fee-other').value = F.other ? F.other.toFixed(2) : '';
+    $('#fee-note').textContent = `Used for "Grade or keep raw?". Default is PSA's Value tier, ${money(FEE.psa)} per card for cards up to ${money(FEE.cap)} (checked ${FEE.checked}). Add shipping both ways, insurance and any submission-service fee as other costs.`;
+    const save = () => { try { const a = parseFloat($('#fee-grade').value), b = parseFloat($('#fee-other').value); localStorage.setItem('pregrade.fee.grade', a >= 0 ? a : FEE.psa); localStorage.setItem('pregrade.fee.other', b >= 0 ? b : 0); } catch (e) {} };
+    $('#fee-grade').onchange = save; $('#fee-other').onchange = save; }
+  const all = await DB.all(); let est = '';
+  try { const e = await navigator.storage.estimate(); est = ` · ${(e.usage / 1048576).toFixed(1)} MB used`; } catch (e) {}
+  $('#data-status').textContent = `${all.length} card${all.length === 1 ? '' : 's'} saved on this phone${est}. Photos and lines stay here and are not uploaded.` + (DB.db === null ? ' This browser won\'t keep them after you close the page.' : '');
+}
+
+/* ---------- images ---------- */
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function drawToImg(src, sw, sh, crop) {
+  crop = crop || { sx: 0, sy: 0, sw, sh };
+  const s = Math.min(1, MAXDIM / Math.max(crop.sw, crop.sh));
+  const c = canvasOf(Math.round(crop.sw * s), Math.round(crop.sh * s)), x = c.getContext('2d');
+  x.drawImage(src, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height);
+  return { img: x.getImageData(0, 0, c.width, c.height), canvas: c, scale: s };
+}
+async function fileToImg(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('Could not read that image')); im.src = URL.createObjectURL(file); }); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
+  return drawToImg(src, w, h);
+}
+function putImg(canvas, img) { canvas.width = img.width; canvas.height = img.height; canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0); }
+function defaultQuad(img) { const h = img.height * 0.78, w = h * 63 / 88, x = (img.width - w) / 2, y = (img.height - h) / 2; return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }
+
+/* ---------- processing ---------- */
+function processSide(loaded, rough) {
+  const img = loaded.img;
+  let det = rough ? CV.detectCard(img, { rough, band: Math.max(10, Math.max(img.width, img.height) * 0.015), near: true }) : null;
+  if (!det || !det.ok) det = CV.detectCard(img);
+  const side = { img, photo: loaded.canvas, det, quad: det.quad || defaultQuad(img), auto: !!det.quad };
+  measure(side, true);
+  return side;
+}
+function measure(side, reBorders) {
+  side.canon = CV.toCanonical(side.img, side.quad);
+  if (reBorders || !side.b) {
+    side.bInfo = CV.measureBorders(side.canon);
+    const fb = { L: 30, R: 30, T: 30, B: 30 };
+    side.b = {}; for (const k of ['L', 'R', 'T', 'B']) side.b[k] = side.bInfo[k].px || fb[k];
+    side.bAuto = Object.assign({}, side.b);
+    side.quadAuto = side.quad.map(p => p.slice());
+  }
+  side.view = null;
+  analyze(side);
+}
+function analyze(side) {
+  const bi = side.bInfo, b = {};
+  for (const k of ['L', 'R', 'T', 'B']) b[k] = { px: side.b[k], color: bi[k].color };
+  side.cond = CV.analyzeCondition(side.canon, b);
+  side.cent = CV.centering(side.b);
+  side.dirs = { lr: direction(side.b.L, side.b.R, 'left', 'right', 'right', 'left'), tb: direction(side.b.T, side.b.B, 'top', 'bottom', 'low', 'high') };
+  side.stats = CV.quadStats(side.quad);
+  side.warnings = warningsFor(side);
+}
+function warningsFor(s) {
+  const w = [], st = s.stats, det = s.det;
+  if (!s.auto) w.push(['bad', "Couldn't find the card's edges. Drag the four corners onto the card, or retake on a darker, plain background."]);
+  else if (!det.ok || det.conf < 0.7) w.push(['warn', 'The card outline is uncertain. Check that the straightened card has no background showing at its edges.']);
+  if (st.pxPerMm < 5) w.push(['bad', `Low detail (${st.pxPerMm.toFixed(1)} px/mm). Move closer so the card fills the frame.`]);
+  else if (st.pxPerMm < 8) w.push(['warn', `Detail is ${st.pxPerMm.toFixed(1)} px/mm. Closer gives finer measurements.`]);
+  if (det.edgeWidthMm && det.edgeWidthMm > 0.7) w.push(['bad', 'The photo is blurry. Tap to focus on the card and hold still.']);
+  else if (det.edgeWidthMm && det.edgeWidthMm > 0.45) w.push(['warn', 'The photo is a little soft. A sharper shot makes corner checks more reliable.']);
+  const key = Math.max(Math.abs(1 - st.keyV), Math.abs(1 - st.keyH));
+  if (key > 0.14) w.push(['warn', 'The phone was at a steep angle. Measurements are corrected for it, but a flat-on shot is more accurate.']);
+  const bl = ['L', 'R', 'T', 'B'].map(k => { const c = s.bInfo[k].color; return (c[0] + c[1] + c[2]) / 3; });
+  if (Math.max(...bl) / Math.max(1, Math.min(...bl)) > 1.45) w.push(['warn', 'One side of the card is darker, probably a shadow (often the phone\'s own). Hold the phone higher using 2× zoom, or move the light, then retake.']);
+  if (s.cond.glare > 0.004) w.push(['warn', `Glare covers ${(s.cond.glare * 100).toFixed(1)}% of the card. Move the light to the side, then retake.`]);
+  const cg = s.cond.corners.map((c, i) => c.glare ? ['top-left', 'top-right', 'bottom-right', 'bottom-left'][i] : null).filter(Boolean);
+  if (cg.length) w.push(['warn', `Glare near the ${cg.join(' and ')} corner, so whitening there may be over-counted.`]);
+  const low = ['L', 'R', 'T', 'B'].filter(k => s.bInfo[k].conf < 0.5).map(k => ({ L: 'left', R: 'right', T: 'top', B: 'bottom' })[k]);
+  if (low.length) w.push(['warn', `Check the ${low.join(', ')} line${low.length > 1 ? 's' : ''}. The border edge there was hard to read.`]);
+  if (!w.length) w.push(['ok', 'Photo quality is good.']);
+  return w;
+}
+
+/* ---------- capture ---------- */
+const cam = { zoom: 1, hwZoom: false, track: null, seed: null, worker: null, wBusy: false, lastSearch: 0, stream: null, video: null, raf: 0, lastA: 0, okSince: 0, prev: null, lap: [], busy: false, det: null, guide: null, crop: null, AW: 360 };
+async function openCapture(step, retake) {
+  state.retake = !!retake; state.step = step; show('capture');
+  $('#cap-title').textContent = step === 'front' ? 'Photograph the front' : 'Now the back';
+  $('#skip-back').hidden = step !== 'back';
+  await startCamera();
+}
+async function startCamera() {
+  stopCamera();
+  const fail = msg => { $('#live').hidden = true; $('#nolive').hidden = false; if (msg) $('#nolive-msg').textContent = msg; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fail();
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false });
+  } catch (e) { return fail(); }
+  if ($('#capture').hidden) { stopCamera(); return; }
+  cam.video = document.createElement('video'); cam.video.playsInline = true; cam.video.muted = true; cam.video.srcObject = cam.stream;
+  try { await cam.video.play(); } catch (e) { stopCamera(); return fail(); }
+  $('#live').hidden = false; $('#nolive').hidden = true;
+  let z0 = 1; try { z0 = +(localStorage.getItem('pregrade.zoom') || 1) || 1; } catch (e) {}
+  await setZoom(z0);
+  cam.okSince = 0; cam.prev = null; cam.lap = []; cam.det = null; cam.track = null; cam.seed = null; cam.anchor = null; startWorker();
+  cam.raf = requestAnimationFrame(frame);
+}
+function stopCamera() {
+  cancelAnimationFrame(cam.raf); cam.raf = 0;
+  if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+  cam.stream = null; cam.video = null;
+}
+// Full card search runs in a background worker; between searches the card is tracked frame to frame.
+function startWorker() {
+  if (cam.worker || cam.workerFailed) return;
+  try {
+    const src = document.getElementById('cv-src').textContent + `
+      onmessage = e => { const d = e.data, img = { width: d.w, height: d.h, data: new Uint8ClampedArray(d.buf) };
+        let r = null; try { r = CV.findCardQuad(img, 360, { portrait: true }); } catch (err) {}
+        postMessage({ quad: r && r.quad, score: r ? r.score : 0, k: d.k }); };`;
+    cam.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    cam.worker.onmessage = e => { cam.wBusy = false; if (e.data.quad && e.data.score > 0.2 && e.data.k === cam.AW) cam.seed = e.data.quad; };
+    cam.worker.onerror = () => { cam.workerFailed = true; cam.worker = null; cam.wBusy = false; };
+  } catch (e) { cam.workerFailed = true; cam.worker = null; }
+}
+const level = { beta: null, gamma: null, t: 0, on: false };
+function startOrientation() {
+  if (level.on) return; level.on = true;
+  const listen = () => window.addEventListener('deviceorientation', e => { if (e.beta == null) return; level.beta = e.beta; level.gamma = e.gamma; level.t = performance.now(); });
+  try {
+    const D = window.DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') listen(); }).catch(() => {});
+    else if (D) listen();
+  } catch (e) {}
+}
+// 2x zoom: use the camera's own zoom where the browser allows it, otherwise crop the centre of a high-resolution frame.
+async function setZoom(z) {
+  cam.zoom = z; cam.hwZoom = false;
+  const tr = cam.stream && cam.stream.getVideoTracks()[0];
+  try {
+    const caps = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+    if (caps.zoom) { const v = Math.min(caps.zoom.max, Math.max(caps.zoom.min, z)); await tr.applyConstraints({ advanced: [{ zoom: v }] }); cam.hwZoom = v > 1 || z === 1; }
+  } catch (e) { cam.hwZoom = false; }
+  cam.track = null; cam.anchor = null; cam.seed = null; cam.okSince = 0;
+  document.querySelectorAll('#zoom-seg button').forEach(b => b.classList.toggle('on', +b.dataset.z === z));
+  try { localStorage.setItem('pregrade.zoom', String(z)); } catch (e) {}
+}
+function guideRect(W, H) { let gh = H * 0.8, gw = gh * 63 / 88; if (gw > W * 0.84) { gw = W * 0.84; gh = gw * 88 / 63; } return { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh }; }
+function frame(t) {
+  cam.raf = requestAnimationFrame(frame);
+  const v = cam.video; if (!v || !v.videoWidth) return;
+  const cv = $('#live-cv'), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr); if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const vr = v.videoWidth / v.videoHeight, cr = W / H; let sx, sy, sw, sh;
+  if (vr > cr) { sh = v.videoHeight; sw = sh * cr; sx = (v.videoWidth - sw) / 2; sy = 0; } else { sw = v.videoWidth; sh = sw / cr; sx = 0; sy = (v.videoHeight - sh) / 2; }
+  if (cam.zoom > 1 && !cam.hwZoom) { const nw = sw / cam.zoom, nh = sh / cam.zoom; sx += (sw - nw) / 2; sy += (sh - nh) / 2; sw = nw; sh = nh; }
+  cam.crop = { sx, sy, sw, sh, W, H };
+  const x = cv.getContext('2d'); x.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+  const g = guideRect(W, H); cam.guide = g;
+  x.fillStyle = 'rgba(10,12,16,.45)'; x.beginPath(); x.rect(0, 0, W, H); x.roundRect ? x.roundRect(g.x, g.y, g.w, g.h, g.w * 0.05) : x.rect(g.x, g.y, g.w, g.h); x.fill('evenodd');
+  const allOk = cam.okSince > 0, L = g.w * 0.12; x.lineWidth = 4 * dpr; x.strokeStyle = allOk ? '#3DDC84' : '#F2C531';
+  x.beginPath();
+  [[g.x, g.y, 1, 1], [g.x + g.w, g.y, -1, 1], [g.x + g.w, g.y + g.h, -1, -1], [g.x, g.y + g.h, 1, -1]].forEach(([px, py, dx, dy]) => { x.moveTo(px + dx * L, py); x.lineTo(px, py); x.lineTo(px, py + dy * L); });
+  x.stroke();
+  if (cam.det && cam.det.quad) {
+    const k = W / cam.AW; x.lineWidth = 2 * dpr; x.strokeStyle = cam.det.good ? '#3DDC84' : 'rgba(255,255,255,.8)';
+    x.beginPath(); cam.det.quad.forEach((p, i) => i ? x.lineTo(p[0] * k, p[1] * k) : x.moveTo(p[0] * k, p[1] * k)); x.closePath(); x.stroke();
+  }
+  if (allOk && $('#auto').checked) {
+    const p = Math.min(1, (performance.now() - cam.okSince) / HOLD_MS);
+    x.strokeStyle = '#3DDC84'; x.lineWidth = 6 * dpr; x.beginPath(); x.arc(W / 2, H / 2, 26 * dpr, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); x.stroke();
+  }
+  if (t - cam.lastA > 130 && !cam.busy) { cam.lastA = t; analyzeLive(); }
+}
+const an = { c: null, f: null };
+function lapVar(id) {
+  const w = id.width, h = id.height, d = id.data, L = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4) L[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w]; s += v; s2 += v * v; n++; }
+  return s2 / n - (s / n) * (s / n);
+}
+function analyzeLive() {
+  const v = cam.video, c = cam.crop, g = cam.guide; if (!v || !c || !g) return;
+  cam.busy = true;
+  try {
+    const AW = cam.AW, AH = Math.round(AW * c.H / c.W), k = AW / c.W;
+    an.c = an.c || canvasOf(AW, AH); if (an.c.height !== AH) { an.c.width = AW; an.c.height = AH; }
+    const ax = an.c.getContext('2d', { willReadFrequently: true }); ax.drawImage(v, c.sx, c.sy, c.sw, c.sh, 0, 0, AW, AH);
+    const img = ax.getImageData(0, 0, AW, AH);
+    const gq = [[g.x * k, g.y * k], [(g.x + g.w) * k, g.y * k], [(g.x + g.w) * k, (g.y + g.h) * k], [g.x * k, (g.y + g.h) * k]];
+    let det = null;
+    const tryQ = q => { const d = CV.detectCard(img, { rough: q, band: AH * 0.035, near: true }); return d.quad && d.conf > 0.7 && Math.abs(d.aspect - 63 / 88) < 0.08 ? d : null; };
+    // Snap from the latest full search (the anchor), never from the previous frame, so errors can't accumulate.
+    if (cam.seed) { const d = tryQ(cam.seed); cam.seed = null; if (d) cam.anchor = d.quad; }
+    if (cam.anchor) { det = tryQ(cam.anchor); if (!det) cam.anchor = null; }
+    cam.track = det ? det.quad : null;
+    const nowS = performance.now();
+    if (nowS - cam.lastSearch > 350) {
+      cam.lastSearch = nowS;
+      if (cam.worker && !cam.wBusy) { cam.wBusy = true; const copy = new Uint8ClampedArray(img.data); cam.worker.postMessage({ w: AW, h: AH, buf: copy.buffer, k: AW }, [copy.buffer]); }
+      else if (!cam.worker && (!cam.lastMain || nowS - cam.lastMain > 1500)) { cam.lastMain = nowS; const r = CV.findCardQuad(img, 300, { portrait: true }); if (r) cam.seed = r.quad; }
+    }
+    if (!det) det = CV.detectCard(img, { rough: gq, band: AH * 0.09 });
+    const checks = [];
+    // steady
+    const lum = []; for (let y = 0; y < AH; y += 6) for (let x = 0; x < AW; x += 6) { const p = (y * AW + x) * 4; lum.push(img.data[p] + img.data[p + 1] + img.data[p + 2]); }
+    let diff = 0; if (cam.prev && cam.prev.length === lum.length) { for (let i = 0; i < lum.length; i++) diff += Math.abs(lum[i] - cam.prev[i]); diff /= lum.length * 3; } else diff = 99;
+    cam.prev = lum;
+    let found = det.quad && det.conf > 0.6 && Math.abs(det.aspect - 63 / 88) < 0.06;
+    let light = 'ok', glare = 'ok', framing = 'bad', straight = 'bad', say = '', tiltHint = false, shade = 'ok';
+    if (found) {
+      const q = det.quad, st = det.stats;
+      // brightness & glare inside the card
+      let s = 0, n = 0, gl = 0; const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+      const x0 = Math.max(0, Math.min(...xs) | 0), x1 = Math.min(AW - 1, Math.max(...xs) | 0), y0 = Math.max(0, Math.min(...ys) | 0), y1 = Math.min(AH - 1, Math.max(...ys) | 0);
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const p = (y * AW + x) * 4, d = img.data; const mn = Math.min(d[p], d[p + 1], d[p + 2]); s += (d[p] + d[p + 1] + d[p + 2]) / 3; n++; if (mn > 242) gl++; }
+      const br = s / n, gf = gl / n;
+      // Border ring brightness per side: the border is one colour, so a big difference means a shadow (often the phone's own).
+      const cx0 = xs.reduce((a, b) => a + b) / 4, cy0 = ys.reduce((a, b) => a + b) / 4, sideL = [];
+      for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; let acc = 0, m = 0;
+        for (let k = 1; k < 12; k++) { const t2 = k / 12, px = a[0] + (b[0] - a[0]) * t2, py = a[1] + (b[1] - a[1]) * t2, ix = Math.round(px + (cx0 - px) * 0.035), iy = Math.round(py + (cy0 - py) * 0.035);
+          if (ix < 0 || iy < 0 || ix >= AW || iy >= AH) continue; const p = (iy * AW + ix) * 4; acc += img.data[p] + img.data[p + 1] + img.data[p + 2]; m++; }
+        sideL.push(m ? acc / m / 3 : 0); }
+      const shadeR = Math.max(...sideL) / Math.max(1, Math.min(...sideL));
+      shade = shadeR > 1.6 ? 'bad' : shadeR > 1.35 ? 'warn' : 'ok';
+      light = br < 70 ? 'bad' : br > 215 ? 'warn' : 'ok';
+      glare = gf > 0.012 ? 'bad' : gf > 0.004 ? 'warn' : 'ok';
+      const ch = (st.left + st.right) / 2, gh = g.h * k, cx = xs.reduce((a, b) => a + b) / 4, cy = ys.reduce((a, b) => a + b) / 4;
+      const off = Math.hypot(cx - (g.x + g.w / 2) * k, cy - (g.y + g.h / 2) * k) / gh;
+      framing = ch / gh < 0.72 ? 'small' : ch / gh > 1.12 ? 'big' : off > 0.1 ? 'off' : 'ok';
+      const keyV = st.keyV, keyH = st.keyH;
+      // The photo is straightened mathematically before measuring, so a small tilt costs no accuracy.
+      // Only a strong angle blocks capture (it blurs one end and lowers detail); a mild one is just a hint.
+      const kv = Math.abs(1 - keyV), kh = Math.abs(1 - keyH), ang = Math.abs(st.angle);
+      straight = ang > 10 ? 'rot' : kv > 0.12 ? (keyV < 1 ? 'top' : 'bottom') : kh > 0.12 ? (keyH < 1 ? 'left' : 'right') : 'ok';
+      tiltHint = straight === 'ok' && (kv > 0.06 || kh > 0.06 || ang > 5);
+      if (light === 'bad') say = 'More light, please';
+      else if (glare !== 'ok') say = 'Glare on the card. Move the light to one side';
+      else if (shade === 'bad') say = cam.zoom === 1 ? 'Part of the card is in shadow. Hold the phone higher and switch to 2×' : 'Part of the card is in shadow. Hold the phone higher or move the light';
+      else if (framing === 'small') say = 'Move closer';
+      else if (framing === 'big') say = 'Move back a little';
+      else if (framing === 'off') say = 'Center the card in the guide';
+      else if (straight === 'rot') say = 'Turn the card so it sits straight';
+      else if (straight === 'top') say = 'Tilt the phone: the top of the card is farther away';
+      else if (straight === 'bottom') say = 'Tilt the phone: the bottom of the card is farther away';
+      else if (straight === 'left' || straight === 'right') say = `Tilt the phone: the ${straight} side is farther away`;
+    } else say = 'Line the card up inside the yellow guide';
+    // focus on full-res centre of the guide
+    an.f = an.f || canvasOf(256, 256);
+    const fx = an.f.getContext('2d', { willReadFrequently: true }), vx = c.sx + (g.x + g.w / 2) / c.W * c.sw - 128, vy = c.sy + (g.y + g.h * 0.3) / c.H * c.sh - 128;
+    fx.drawImage(v, vx, vy, 256, 256, 0, 0, 256, 256);
+    const lv = lapVar(fx.getImageData(0, 0, 256, 256)), now = performance.now();
+    cam.lap.push([now, lv]); cam.lap = cam.lap.filter(e => now - e[0] < 2500);   // compare with the last 2.5 s only
+    const lmax = Math.max(...cam.lap.map(e => e[1]));
+    const focus = lv > 12 && lv >= 0.5 * lmax ? 'ok' : 'bad';
+    const steady = diff < 5 ? 'ok' : diff < 9 ? 'warn' : 'bad';
+    if (!say && focus !== 'ok') say = found && framing !== 'small' && cam.zoom === 1 ? 'Too close to focus? Step back and switch to 2×' : 'Hold still while the camera focuses';
+    if (!say && steady !== 'ok') say = 'Hold steady';
+    const lv2 = level.t && now - level.t < 1000 ? (Math.abs(level.beta) < 6 && Math.abs(level.gamma) < 6 ? 'ok' : 'warn') : null;
+    if (!say && lv2 === 'warn' && straight !== 'ok') say = 'Hold the phone flat and level over the card';
+    const good = found && light !== 'bad' && glare !== 'bad' && shade !== 'bad' && framing === 'ok' && straight === 'ok' && focus === 'ok' && steady !== 'bad';
+    cam.det = det.quad ? { quad: det.quad, good, full: det } : null;
+    const pill = (name, st) => `<span class="pill ${st === 'ok' ? 'ok' : st === 'warn' ? 'warn' : 'bad'}">${name}</span>`;
+    $('#checks').innerHTML = pill('Card found', found ? 'ok' : 'bad') + pill('Light', found ? light : 'warn') + pill('Glare', found ? glare : 'warn') + pill('Framing', framing === 'ok' ? 'ok' : 'bad') + pill('Angle', straight !== 'ok' ? 'bad' : tiltHint ? 'warn' : 'ok') + pill('Even light', found ? shade : 'warn') + pill('Focus', focus) + pill('Steady', steady) + (lv2 ? pill('Phone level', lv2) : '');
+    $('#say').textContent = good ? ($('#auto').checked ? 'Hold it… capturing' : 'Looks good. Tap the shutter') + (tiltHint ? ' (slight angle is fine, it gets straightened)' : '') : say;
+    // Hold for HOLD_MS. One stray bad reading (a blink of glare, focus hunting) doesn't restart the count; 300 ms of bad does.
+    if (good) { cam.badSince = 0; if (!cam.okSince) cam.okSince = now; if ($('#auto').checked && now - cam.okSince > HOLD_MS) captureLive(); }
+    else if (cam.okSince) { if (!cam.badSince) cam.badSince = now; if (now - cam.badSince > 300) { cam.okSince = 0; cam.badSince = 0; } }
+  } finally { cam.busy = false; }
+}
+const HOLD_MS = 500;
+async function captureLive() {
+  const v = cam.video, c = cam.crop; if (!v || !c || cam.capturing) return;
+  cam.capturing = true; const det = cam.det; cam.okSince = 0;
+  $('#say').textContent = 'Capturing…';
+  // Burst of four frames ~70 ms apart. The sharpest is the reference; the others are lined up on it and averaged in,
+  // which cuts sensor noise and makes edges cleaner using only real pixels (no guessing).
+  const shots = [];
+  for (let i = 0; i < 4; i++) {
+    const L = drawToImg(v, v.videoWidth, v.videoHeight, c), cx = L.canvas.getContext('2d');
+    const w = Math.min(320, L.canvas.width), h = Math.min(320, L.canvas.height);
+    shots.push({ L, sharp: lapVar(cx.getImageData((L.canvas.width - w) >> 1, (L.canvas.height - h) >> 1, w, h)) });
+    if (i < 3) await new Promise(r => setTimeout(r, 70));
+  }
+  shots.sort((a, b) => b.sharp - a.sharp);
+  const loaded = stackFrames(shots);
+  stopCamera(); cam.capturing = false;
+  busy('Measuring…'); await nextFrame();
+  let rough = null;
+  if (det && det.quad) { const k = loaded.img.width / cam.AW; rough = det.quad.map(p => [p[0] * k, p[1] * k]); }
+  try { state.sides[state.step] = processSide(loaded, rough); } finally { busy(''); }
+  openReview();
+  if (loaded.stacked > 1) toast(`Combined ${loaded.stacked} frames for a cleaner photo`);
+}
+// Line frames up on the reference (whole-pixel shifts only, so nothing is resampled) and average them.
+function frameShift(ref, img) {
+  const w = ref.width, h = ref.height, a = ref.data, b = img.data;
+  const lum = (d, x, y) => { const p = (y * w + x) * 4; return 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]; };
+  const win = Math.min(240, (w >> 1) - 40, (h >> 1) - 40), x0 = (w >> 1) - win, y0 = (h >> 1) - win;
+  if (win < 40) return null;
+  const sad = (dx, dy, step) => { let s = 0, n = 0; for (let y = y0; y < y0 + 2 * win; y += step) for (let x = x0; x < x0 + 2 * win; x += step) { s += Math.abs(lum(a, x, y) - lum(b, x + dx, y + dy)); n++; } return s / n; };
+  let bx = 0, by = 0, best = sad(0, 0, 4);
+  for (let dy = -24; dy <= 24; dy += 3) for (let dx = -24; dx <= 24; dx += 3) { const v = sad(dx, dy, 4); if (v < best) { best = v; bx = dx; by = dy; } }
+  const cx = bx, cy = by; best = Infinity;
+  const grid = {};
+  for (let dy = cy - 3; dy <= cy + 3; dy++) for (let dx = cx - 3; dx <= cx + 3; dx++) { const v = sad(dx, dy, 2); grid[dx + ',' + dy] = v; if (v < best) { best = v; bx = dx; by = dy; } }
+  const g = (dx, dy) => grid[dx + ',' + dy] != null ? grid[dx + ',' + dy] : sad(dx, dy, 2);
+  const sub = (l, m, r) => { const den = l - 2 * m + r; return den > 0 ? 0.5 * (l - r) / den : 0; };
+  return { dx: bx, dy: by, fx: sub(g(bx - 1, by), best, g(bx + 1, by)), fy: sub(g(bx, by - 1), best, g(bx, by + 1)), err: best };
+}
+function stackFrames(shots) {
+  const ref = shots[0], R = ref.L.img, w = R.width, h = R.height, N = w * h;
+  const used = [];
+  for (const sh of shots.slice(1)) {
+    if (sh.sharp < ref.sharp * 0.75) continue;                       // too blurry to help
+    const I = sh.L.img; if (I.width !== w || I.height !== h) continue;
+    const m = frameShift(R, I); if (!m) continue;
+    if (m.err < 0.05 && !m.dx && !m.dy) continue;                       // the same video frame twice
+    if (Math.abs(m.fx) > 0.3 || Math.abs(m.fy) > 0.3 || m.err > 22) continue; // half-pixel off or moved too much: would blur
+    used.push({ I, dx: m.dx, dy: m.dy });
+  }
+  ref.L.stacked = 1 + used.length;
+  if (!used.length) return ref.L;
+  const sum = new Float32Array(N * 3), cnt = new Uint8Array(N), d = R.data;
+  for (let i = 0, p = 0; i < N; i++, p += 4) { sum[i * 3] = d[p]; sum[i * 3 + 1] = d[p + 1]; sum[i * 3 + 2] = d[p + 2]; cnt[i] = 1; }
+  for (const u of used) {
+    const e = u.I.data;
+    for (let y = Math.max(0, -u.dy); y < Math.min(h, h - u.dy); y++) for (let x = Math.max(0, -u.dx); x < Math.min(w, w - u.dx); x++) {
+      const i = y * w + x, q = ((y + u.dy) * w + x + u.dx) * 4; sum[i * 3] += e[q]; sum[i * 3 + 1] += e[q + 1]; sum[i * 3 + 2] += e[q + 2]; cnt[i]++;
+    }
+  }
+  const out = new ImageData(w, h), o = out.data;
+  for (let i = 0, p = 0; i < N; i++, p += 4) { const k = cnt[i]; o[p] = sum[i * 3] / k; o[p + 1] = sum[i * 3 + 1] / k; o[p + 2] = sum[i * 3 + 2] / k; o[p + 3] = 255; }
+  ref.L.canvas.getContext('2d').putImageData(out, 0, 0);
+  ref.L.img = out;
+  return ref.L;
+}
+async function onFile(file) {
+  if (!file) return;
+  busy('Measuring…'); await nextFrame();
+  try { const loaded = await fileToImg(file); state.sides[state.step] = processSide(loaded); }
+  catch (e) { busy(''); alertBox(e.message || 'That photo could not be opened.'); return; }
+  busy(''); openReview();
+}
+function alertBox(msg) { $('#nolive-msg').textContent = msg; }
+
+/* ---------- review ---------- */
+// Step 1 (outline): the photo with the card outline; four corner points, each with zoomed tiles and arrow nudges.
+// Step 2 (borders): straightened card plus PAD px of background. Per side two hairlines: the card's cut edge (green)
+// and the inner edge of the printed border (blue dashed). A zoomed close-up of the selected side lets you place them precisely.
+const PAD = 40;
+const rv = { drag: null, sel: 'iL', outline: false, olQuad: null, olScale: 1, corner: 0, cuPos: 0.5, cu: null, cuFreeze: null, cuZoom: 1, tileV: [0, 1, 2, 3].map(() => ({ z: 1, ox: 0, oy: 0 })), tileFreeze: null };
+const ZOOMS = [1, 1.5, 2, 3, 4, 6];
+const stepZoom = (z, dir) => { const i = ZOOMS.findIndex(v => v >= z - 1e-6); return ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.length - 1 : i) + dir))]; };
+const SIDE_NAME = { L: 'left', R: 'right', T: 'top', B: 'bottom' };
+const CORNER_NAME = ['Top-left', 'Top-right', 'Bottom-right', 'Bottom-left'];
+const TILE_ORDER = [0, 1, 3, 2]; // shown as a 2x2 grid: TL TR / BL BR
+function cur() { return state.sides[state.step]; }
+function cssK(c) { const r = c.getBoundingClientRect(); return r.width ? c.width / r.width : 2; }
+function canonToPhoto(s) { return CV.homography([[0, 0], [CV.W, 0], [CV.W, CV.H], [0, CV.H]], s.quad); }
+function ensureView(s) {
+  if (s.view) return;
+  const Hm = canonToPhoto(s), VW = CV.W + 2 * PAD, VH = CV.H + 2 * PAD;
+  const q = [[-PAD, -PAD], [CV.W + PAD, -PAD], [CV.W + PAD, CV.H + PAD], [-PAD, CV.H + PAD]].map(p => CV.applyH(Hm, p[0], p[1]));
+  s.view = CV.warp(s.img, q, VW, VH);
+  s.viewCanvas = canvasOf(VW, VH); putImg(s.viewCanvas, s.view); s.viewCanvasE = null; s.cuCache = null;
+  s.o = { L: 0, R: 0, T: 0, B: 0 };
+}
+function widths(s) { const o = s.o || { L: 0, R: 0, T: 0, B: 0 }; return { L: s.b.L - o.L, R: s.b.R - o.R, T: s.b.T - o.T, B: s.b.B - o.B }; }
+function linePos(s, id) {
+  const k = id[1], v = id[0] === 'i' ? s.b[k] : s.o[k];
+  if (k === 'L' || k === 'T') return PAD + v; if (k === 'R') return PAD + CV.W - v; return PAD + CV.H - v;
+}
+function handlePos(s, id) {
+  const VW = CV.W + 2 * PAD, VH = CV.H + 2 * PAD, k = id[1], f = id[0] === 'o' ? 0.3 : 0.7, p = linePos(s, id);
+  return k === 'L' || k === 'R' ? [p, VH * f] : [VW * f, p];
+}
+const LINES = ['oL', 'iL', 'oR', 'iR', 'oT', 'iT', 'oB', 'iB'];
+const isVert = id => id[1] === 'L' || id[1] === 'R';
+function setLine(s, id, pos) {
+  const k = id[1], inner = id[0] === 'i';
+  let v = k === 'L' || k === 'T' ? pos - PAD : (k === 'R' ? PAD + CV.W - pos : PAD + CV.H - pos);
+  if (inner) v = Math.max(s.o[k] + 3, Math.min(s.o[k] + 180, v));
+  else v = Math.max(-PAD + 2, Math.min(s.b[k] - 3, v));
+  if (inner) s.b[k] = v; else s.o[k] = v;
+}
+function applyOuter(s) {
+  const o = s.o; if (!o || (!o.L && !o.R && !o.T && !o.B)) return;
+  const Hm = canonToPhoto(s), x0 = o.L, y0 = o.T, x1 = CV.W - o.R, y1 = CV.H - o.B, sx = CV.W / (x1 - x0), sy = CV.H / (y1 - y0);
+  s.quad = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => CV.applyH(Hm, p[0], p[1]));
+  s.b = { L: (s.b.L - o.L) * sx, R: (s.b.R - o.R) * sx, T: (s.b.T - o.T) * sy, B: (s.b.B - o.B) * sy };
+  s.canon = CV.toCanonical(s.img, s.quad); s.view = null; ensureView(s); analyze(s);
+}
+function isAuto(s) {
+  const same = (a, b) => ['L', 'R', 'T', 'B'].every(k => Math.abs(a[k] - b[k]) < 0.01);
+  return s.auto && same(s.b, s.bAuto) && same(s.o || { L: 0, R: 0, T: 0, B: 0 }, { L: 0, R: 0, T: 0, B: 0 }) && s.quad.every((p, i) => Math.hypot(p[0] - s.quadAuto[i][0], p[1] - s.quadAuto[i][1]) < 0.01);
+}
+function openReview(stage) {
+  const s = cur();
+  show('review'); rv.sel = 'iL'; rv.corner = 0; rv.cuPos = 0.5;
+  rv.outline = stage ? stage === 'outline' : !state.editing && !state.demo;
+  rv.firstOutline = rv.outline; rv.olQuad = s.quad.map(p => p.slice());
+  setOutlineUi();
+}
+function setOutlineUi() {
+  const name = state.step === 'front' ? 'front' : 'back';
+  $('#rv-title').textContent = rv.outline ? `Check the ${name} outline` : `Check the ${name} borders`;
+  $('#rv-stage').textContent = rv.outline ? 'Step 1 of 2 · card outline' : 'Step 2 of 2 · edge and border lines';
+  updateNav();
+  $('#ol-retake').hidden = !rv.firstOutline || state.demo; $('#ol-cancel').hidden = rv.firstOutline;
+  $('#ol-bar').hidden = !rv.outline; $('#rv-next').hidden = rv.outline; $('#ol-apply').hidden = !rv.outline;
+  $('#rv-outline').hidden = rv.outline; if (!rv.outline) { $('#ol-retake').hidden = true; $('#ol-cancel').hidden = true; }
+  $('#rv-next').textContent = state.editing ? 'Update grades' : state.step === 'front' ? 'Next: back of card' : 'See grades';
+  ['#rv-retake', '#rv-reset'].forEach(s => $(s).hidden = rv.outline || (s === '#rv-retake' && state.demo));
+  $('#ol-tools').hidden = !rv.outline; $('#bd-tools').hidden = rv.outline;
+  $('#rv-help').textContent = rv.outline
+    ? 'Line up the green lines with the card\'s straight edges. Each dot goes where two edges meet, just outside the rounded corner.'
+    : 'Green: card edge. Blue: inner edge of the border. Pick a side, then drag in the close-up or tap the arrows.';
+  drawReview();
+}
+function drawReview() {
+  const s = cur();
+  const auto = isAuto(s);
+  $('#rv-auto').className = 'pill ' + (auto ? 'ok' : 'warn'); $('#rv-auto').textContent = auto ? 'Auto-detected' : 'Adjusted by you';
+  $('#rv-notes').innerHTML = s.warnings.map(([k, m]) => `<li class="${k}">${esc(m)}</li>`).join('');
+  if (rv.outline) { drawOutline(s); drawTiles(s); return; }
+  drawBorders(s); drawCloseup(s); renderReadout(s); renderSideUi();
+}
+
+/* ---- Enhance: sharper, higher-contrast close-ups that never move an edge ----
+   Only two kinds of operation are used, and neither can shift where an edge sits:
+   1. a symmetric unsharp mask (zero-phase blur, so an edge's midpoint stays at the same pixel), and
+   2. a per-pixel contrast stretch (monotonic, so it changes brightness, never position).
+   Crops are always taken on whole pixels and drawn back at the exact same coordinates. */
+let ENH = true; try { ENH = localStorage.getItem('pregrade.enhance') !== '0'; } catch (e) {}
+function enhanceData(im, amount) {
+  const w = im.width, h = im.height, d = im.data, N = w * h, Y = new Float32Array(N), T = new Float32Array(N), B = new Float32Array(N);
+  for (let i = 0, p = 0; i < N; i++, p += 4) Y[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+  const K = [1, 4, 6, 4, 1];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * Y[y * w + Math.min(w - 1, Math.max(0, x + k))]; T[y * w + x] = a / 16; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0; for (let k = -2; k <= 2; k++) a += K[k + 2] * T[Math.min(h - 1, Math.max(0, y + k)) * w + x]; B[y * w + x] = a / 16; }
+  const hist = new Uint32Array(256); for (let i = 0; i < N; i++) hist[Math.max(0, Math.min(255, Y[i] | 0))]++;
+  const pct = q => { let acc = 0; const t = q * N; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= t) return v; } return 255; };
+  let lo = pct(0.01), hi = pct(0.99); if (hi - lo < 40) { const m = (hi + lo) / 2; lo = m - 20; hi = m + 20; }
+  const gain = Math.min(2.6, 225 / (hi - lo)), A = amount == null ? 1.1 : amount;
+  for (let i = 0, p = 0; i < N; i++, p += 4) {
+    const det = A * (Y[i] - B[i]);
+    for (let c = 0; c < 3; c++) d[p + c] = (d[p + c] + det - lo) * gain + 15;
+  }
+  return im;
+}
+// Draw src[sx..sx+sw, sy..sy+sh] into dst canvas area (dx,dy,dw,dh), enhanced when ENH is on.
+function drawRegion(x, src, sx, sy, sw, sh, dx, dy, dw, dh) {
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  if (!ENH) { x.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  const W = src.width, H = src.height, m = 3;
+  const ix = Math.max(0, Math.floor(sx) - m), iy = Math.max(0, Math.floor(sy) - m);
+  const ix2 = Math.min(W, Math.ceil(sx + sw) + m), iy2 = Math.min(H, Math.ceil(sy + sh) + m), iw = ix2 - ix, ih = iy2 - iy;
+  if (iw < 2 || ih < 2) { x.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  const t = canvasOf(iw, ih), tx = t.getContext('2d', { willReadFrequently: true });
+  tx.drawImage(src, ix, iy, iw, ih, 0, 0, iw, ih);
+  tx.putImageData(enhanceData(tx.getImageData(0, 0, iw, ih)), 0, 0);
+  x.drawImage(t, sx - ix, sy - iy, sw, sh, dx, dy, dw, dh);
+}
+function viewSource(s) {
+  if (!ENH) return s.viewCanvas;
+  if (!s.viewCanvasE) { const c = canvasOf(s.viewCanvas.width, s.viewCanvas.height), cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(s.viewCanvas, 0, 0); cx.putImageData(enhanceData(cx.getImageData(0, 0, c.width, c.height), 0.8), 0, 0); s.viewCanvasE = c; }
+  return s.viewCanvasE;
+}
+// Close-up pixels re-sampled straight from the original photo at its full resolution (the border view is only 10 px/mm).
+function closeupImage(s, R) {
+  const ppm = CV.quadStats(s.quad).pxPerMm, f = Math.max(1, Math.min(3, ppm / CV.MM));
+  const ow = Math.max(8, Math.round(R.rw * f)), oh = Math.max(8, Math.round(R.rh * f));
+  const key = [state.step, R.sx, R.sy, R.rw, R.rh, ENH, s.quad.join()].join('|');
+  if (s.cuCache && s.cuCache.key === key) return s.cuCache;
+  const Hm = canonToPhoto(s), q = [[R.sx, R.sy], [R.sx + R.rw, R.sy], [R.sx + R.rw, R.sy + R.rh], [R.sx, R.sy + R.rh]].map(p => CV.applyH(Hm, p[0] - PAD, p[1] - PAD));
+  const raw = CV.warp(s.img, q, ow, oh), c = canvasOf(ow, oh);
+  const disp = ENH ? enhanceData(new ImageData(new Uint8ClampedArray(raw.data), ow, oh)) : new ImageData(new Uint8ClampedArray(raw.data), ow, oh);
+  c.getContext('2d').putImageData(disp, 0, 0);
+  s.cuCache = { key, canvas: c, hints: edgeHints(raw, R.vert), ow, oh };
+  return s.cuCache;
+}
+// Where the colour changes fastest across the close-up: candidate positions for a line (0..1 across the image).
+function edgeHints(im, vert) {
+  const w = im.width, h = im.height, d = im.data, n = vert ? w : h, m = vert ? h : w, prof = new Float32Array(n * 3);
+  const a0 = Math.floor(m * 0.15), a1 = Math.ceil(m * 0.85);
+  for (let i = 0; i < n; i++) { let r = 0, g = 0, b = 0; for (let j = a0; j < a1; j++) { const p = (vert ? j * w + i : i * w + j) * 4; r += d[p]; g += d[p + 1]; b += d[p + 2]; } const k = a1 - a0; prof[i * 3] = r / k; prof[i * 3 + 1] = g / k; prof[i * 3 + 2] = b / k; }
+  const gr = new Float32Array(n);
+  for (let i = 1; i < n - 1; i++) gr[i] = Math.hypot(prof[i * 3 + 3] - prof[i * 3 - 3], prof[i * 3 + 4] - prof[i * 3 - 2], prof[i * 3 + 5] - prof[i * 3 - 1]);
+  let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, gr[i]);
+  const out = [], rad = Math.max(2, Math.round(n * 0.04));
+  for (let i = 2; i < n - 2; i++) {
+    if (gr[i] < mx * 0.35 || gr[i] < 4) continue;
+    let peak = true; for (let k = -rad; k <= rad; k++) if (k && i + k >= 0 && i + k < n && gr[i + k] > gr[i]) { peak = false; break; }
+    if (!peak) continue;
+    const l = gr[i - 1], r = gr[i + 1], den = l - 2 * gr[i] + r, off = den < 0 ? 0.5 * (l - r) / den : 0;
+    out.push({ t: (i + 0.5 + Math.max(-0.5, Math.min(0.5, off))) / n, s: gr[i] / mx });
+  }
+  return out.sort((a, b) => b.s - a.s).slice(0, 3);
+}
+
+/* step 1: outline */
+function drawOutline(s) {
+  const c = $('#rv'), x = c.getContext('2d'), ph = s.photo, sc = Math.min(1, 1100 / Math.max(ph.width, ph.height)); rv.olScale = sc;
+  if (c.width !== Math.round(ph.width * sc) || c.height !== Math.round(ph.height * sc)) { c.width = Math.round(ph.width * sc); c.height = Math.round(ph.height * sc); }
+  x.drawImage(ph, 0, 0, c.width, c.height);
+  const k = cssK(c), q = rv.olQuad.map(p => [p[0] * sc, p[1] * sc]);
+  x.save(); x.fillStyle = 'rgba(10,12,16,.35)'; x.beginPath(); x.rect(0, 0, c.width, c.height); q.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill('evenodd'); x.restore();
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1];
+    x.strokeStyle = '#3DDC84'; x.lineWidth = 1.2 * k; x.beginPath(); x.moveTo(a[0] - dx * 0.06, a[1] - dy * 0.06); x.lineTo(b[0] + dx * 0.06, b[1] + dy * 0.06); x.stroke();
+  }
+  q.forEach((p, i) => {
+    const n1 = q[(i + 1) % 4], n2 = q[(i + 3) % 4], u = (a) => { const dx = a[0] - p[0], dy = a[1] - p[1], L = Math.hypot(dx, dy); return [dx / L, dy / L]; };
+    const u1 = u(n1), u2 = u(n2), arm = 22 * k, sel = rv.corner === i, col = sel ? '#F2C531' : '#FFFFFF';
+    x.lineCap = 'round'; x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 5 * k;
+    x.beginPath(); x.moveTo(p[0] + u1[0] * arm, p[1] + u1[1] * arm); x.lineTo(p[0], p[1]); x.lineTo(p[0] + u2[0] * arm, p[1] + u2[1] * arm); x.stroke();
+    x.strokeStyle = col; x.lineWidth = 2.5 * k; x.stroke();
+    x.fillStyle = col; x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 1.5 * k; x.beginPath(); x.arc(p[0], p[1], 4 * k, 0, 7); x.fill(); x.stroke();
+  });
+}
+function cornerView(s, i) {
+  if (rv.tileFreeze && rv.tileFreeze.i === i) return Object.assign({}, rv.tileFreeze.v, { p: rv.olQuad[i] });
+  const q = rv.olQuad, p = q[i], st = CV.quadStats(q), ppm = st.pxPerMm;
+  const u = a => { const dx = a[0] - p[0], dy = a[1] - p[1], L = Math.hypot(dx, dy); return [dx / L, dy / L]; };
+  const tv = rv.tileV[i], zm = tv.z, u1 = u(q[(i + 1) % 4]), u2 = u(q[(i + 3) % 4]), r = Math.max(14 / zm, 3.2 * ppm / zm);
+  const cx = p[0] + (u1[0] + u2[0]) * 1.4 * ppm / zm + tv.ox, cy = p[1] + (u1[1] + u2[1]) * 1.4 * ppm / zm + tv.oy;
+  return { x0: cx - r, y0: cy - r, r, u1, u2, p };
+}
+function drawTiles(s) {
+  TILE_ORDER.forEach(i => {
+    const c = $('#ct-' + i), x = c.getContext('2d'), v = cornerView(s, i), z = c.width / (2 * v.r);
+    x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
+    drawRegion(x, s.photo, v.x0, v.y0, 2 * v.r, 2 * v.r, 0, 0, c.width, c.height);
+    const P = [(v.p[0] - v.x0) * z, (v.p[1] - v.y0) * z], L = c.width * 12;   // long enough to cross the tile even when zoomed far along an edge
+    x.strokeStyle = '#3DDC84'; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(P[0] - v.u1[0] * 20, P[1] - v.u1[1] * 20); x.lineTo(P[0] + v.u1[0] * L, P[1] + v.u1[1] * L);
+    x.moveTo(P[0] - v.u2[0] * 20, P[1] - v.u2[1] * 20); x.lineTo(P[0] + v.u2[0] * L, P[1] + v.u2[1] * L); x.stroke();
+    x.fillStyle = rv.corner === i ? '#F2C531' : '#fff'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.arc(P[0], P[1], 5, 0, 7); x.fill(); x.stroke();
+    $('#ctb-' + i).classList.toggle('on', rv.corner === i);
+  });
+  const ppm = CV.quadStats(rv.olQuad).pxPerMm;
+  $('#dp-name').textContent = `${CORNER_NAME[rv.corner]} · ${(1 / ppm).toFixed(2)} mm per tap`;
+}
+const fmtZoom = z => (z % 1 ? z.toFixed(1) : z) + '×';
+function nudgeCorner(dx, dy) { const p = rv.olQuad[rv.corner]; p[0] += dx; p[1] += dy; drawReview(); }
+
+/* step 2: borders */
+function drawBorders(s) {
+  const c = $('#rv'), x = c.getContext('2d');
+  ensureView(s);
+  if (c.width !== s.view.width || c.height !== s.view.height) { c.width = s.view.width; c.height = s.view.height; }
+  x.drawImage(viewSource(s), 0, 0);
+  const VW = c.width, VH = c.height, k = cssK(c);
+  for (const id of LINES) {
+    const p = linePos(s, id), inner = id[0] === 'i', vert = isVert(id), sel = rv.sel === id, sideSel = rv.sel && rv.sel[1] === id[1];
+    x.save();
+    x.lineWidth = (sel ? 2 : 1.1) * k; x.strokeStyle = inner ? '#2F55FF' : '#19C163'; x.setLineDash(inner ? [5 * k, 4 * k] : []);
+    x.beginPath(); if (vert) { x.moveTo(p, 0); x.lineTo(p, VH); } else { x.moveTo(0, p); x.lineTo(VW, p); } x.stroke();
+    const [hx, hy] = handlePos(s, id); x.setLineDash([]);
+    x.fillStyle = inner ? '#2F55FF' : '#19C163'; x.strokeStyle = '#fff'; x.lineWidth = 1.5 * k;
+    x.beginPath(); if (inner) x.arc(hx, hy, (sel ? 7 : 5.5) * k, 0, 7); else { const h = (sel ? 6.5 : 5) * k; x.rect(hx - h, hy - h, 2 * h, 2 * h); } x.fill(); x.stroke();
+    x.restore();
+  }
+  // show where the close-up is looking
+  if (rv.cu) { x.save(); x.strokeStyle = '#F2C531'; x.lineWidth = 1.5 * k; x.setLineDash([3 * k, 3 * k]); x.strokeRect(rv.cu.sx, rv.cu.sy, rv.cu.rw, rv.cu.rh); x.restore(); }
+}
+function cuRegion(s) {
+  if (rv.cuFreeze) return rv.cuFreeze;
+  const id = rv.sel || 'iL', k = id[1], vert = isVert(id), po = linePos(s, 'o' + k), pi = linePos(s, 'i' + k), mid = (po + pi) / 2;
+  const VW = CV.W + 2 * PAD, VH = CV.H + 2 * PAD;
+  let rw, rh, cx, cy;
+  const zm = rv.cuZoom || 1, focus = zm > 1 ? linePos(s, id) : mid;
+  if (vert) { rw = Math.max(110, Math.abs(po - pi) + 50) / zm; rh = rw * 0.6; cx = focus; cy = PAD + CV.H * rv.cuPos; }
+  else { rh = Math.max(66, Math.abs(po - pi) + 34) / zm; rw = rh / 0.6; cy = focus; cx = PAD + CV.W * rv.cuPos; }
+  cx = Math.max(rw / 2, Math.min(VW - rw / 2, cx)); cy = Math.max(rh / 2, Math.min(VH - rh / 2, cy));
+  return { sx: cx - rw / 2, sy: cy - rh / 2, rw, rh, z: 600 / rw, side: k, vert };
+}
+function drawCloseup(s) {
+  const c = $('#cu'), x = c.getContext('2d'), R = cuRegion(s); rv.cu = R;
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
+  const C = closeupImage(s, R); x.drawImage(C.canvas, 0, 0, C.ow, C.oh, 0, 0, c.width, c.height);
+  const k = cssK(c);
+  // small white markers where the colour changes fastest: the likely spots for a line
+  x.save(); x.fillStyle = 'rgba(255,255,255,.95)'; x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 1 * k;
+  for (const hnt of C.hints) {
+    const a = 6 * k; x.globalAlpha = 0.55 + 0.45 * hnt.s;
+    if (R.vert) { const p = hnt.t * c.width; x.beginPath(); x.moveTo(p - a, 0); x.lineTo(p + a, 0); x.lineTo(p, a * 1.4); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(p - a, c.height); x.lineTo(p + a, c.height); x.lineTo(p, c.height - a * 1.4); x.closePath(); x.fill(); x.stroke(); }
+    else { const p = hnt.t * c.height; x.beginPath(); x.moveTo(0, p - a); x.lineTo(0, p + a); x.lineTo(a * 1.4, p); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(c.width, p - a); x.lineTo(c.width, p + a); x.lineTo(c.width - a * 1.4, p); x.closePath(); x.fill(); x.stroke(); }
+  }
+  x.restore();
+  for (const t of ['o', 'i']) {
+    const id = t + R.side, p = (linePos(s, id) - (R.vert ? R.sx : R.sy)) * R.z, sel = rv.sel === id;
+    x.save(); x.lineWidth = (sel ? 1.8 : 1.1) * k; x.strokeStyle = t === 'i' ? '#2F55FF' : '#19C163'; x.setLineDash(t === 'i' ? [6 * k, 4 * k] : []);
+    x.beginPath(); if (R.vert) { x.moveTo(p, 0); x.lineTo(p, c.height); } else { x.moveTo(0, p); x.lineTo(c.width, p); } x.stroke();
+    x.setLineDash([]); x.font = `600 ${11 * k}px ${getComputedStyle(document.body).fontFamily}`; x.fillStyle = t === 'i' ? '#2F55FF' : '#19C163';
+    const label = t === 'i' ? 'border' : 'edge', tw = x.measureText(label).width + 8 * k;
+    const lx = R.vert ? p + 4 * k : 6 * k, ly = R.vert ? 6 * k : p + 4 * k;
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(lx, ly, tw, 16 * k); x.fillStyle = t === 'i' ? '#2F55FF' : '#0E8A45'; x.fillText(label, lx + 4 * k, ly + 12 * k);
+    x.restore();
+  }
+}
+function renderSideUi() {
+  const k = (rv.sel || 'iL')[1], vert = k === 'L' || k === 'R';
+  document.querySelectorAll('#cu-sides button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  const names = vert ? ['Top', 'Middle', 'Bottom'] : ['Left', 'Middle', 'Right'];
+  document.querySelectorAll('#cu-pos button').forEach((b, i) => { b.textContent = names[i]; b.classList.toggle('on', Math.abs([0.15, 0.5, 0.85][i] - rv.cuPos) < 0.01); });
+  document.querySelectorAll('#cu-line button').forEach(b => b.classList.toggle('on', (rv.sel || 'iL')[0] === b.dataset.t));
+  $('#cz-val').textContent = fmtZoom(rv.cuZoom);
+  $('#nudge-name').textContent = rv.sel ? `${rv.sel[0] === 'o' ? 'Card edge' : 'Border edge'} · ${SIDE_NAME[k]}` : 'Tap a line';
+  $('#nudge-minus').textContent = vert ? '◀ 0.05 mm' : '▲ 0.05 mm'; $('#nudge-plus').textContent = vert ? '0.05 mm ▶' : '0.05 mm ▼';
+}
+function direction(a, b, wideA, wideB, artA, artB) {
+  const d = Math.abs(a - b) / (a + b) * 100;
+  if (d < 1) return 'even';
+  return a > b ? `wider ${wideA}, art sits ${artA}` : `wider ${wideB}, art sits ${artB}`;
+}
+function centerText(s) {
+  const w = widths(s), c = CV.centering(w);
+  return { c, w, lrDir: direction(w.L, w.R, 'left', 'right', 'right', 'left'), tbDir: direction(w.T, w.B, 'top', 'bottom', 'low', 'high') };
+}
+function renderReadout(s) {
+  const { c, w, lrDir, tbDir } = centerText(s), mm = v => (v / CV.MM).toFixed(2);
+  $('#readout').innerHTML = [['Left', w.L], ['Right', w.R], ['Top', w.T], ['Bottom', w.B]].map(([n, v]) => `<div><small>${n}</small><b>${mm(v)}</b><small>mm</small></div>`).join('');
+  const isBack = state.step === 'back';
+  const ticks = isBack ? [[75, 'PSA 10'], [90, '9']] : [[55, 'PSA 10'], [60, '9'], [65, '8'], [70, '7']];
+  const lo = 50, hi = isBack ? 95 : 75, pos = v => ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 100).toFixed(1);
+  const bar = v => `<div class="scale" style="background:linear-gradient(90deg,#DDF0E4 0 ${pos(ticks[0][0])}%,#F4ECD7 ${pos(ticks[0][0])}% ${pos(ticks[ticks.length - 1][0])}%,#F6DEDB ${pos(ticks[ticks.length - 1][0])}% 100%)">${ticks.map(([t, l]) => `<i style="left:${pos(t)}%"><span>${l}</span></i>`).join('')}<em style="left:${pos(v)}%"></em></div>`;
+  const worse = c.lrWorst >= c.tbWorst ? 'left/right' : 'top/bottom';
+  $('#ratios').innerHTML = `<div class="ratio"><span class="lbl">Left / right</span><span class="val">${c.lr[0].toFixed(1)}/${c.lr[1].toFixed(1)}</span><span class="dir">${lrDir}</span>${bar(c.lrWorst)}</div><div class="ratio"><span class="lbl">Top / bottom</span><span class="val">${c.tb[0].toFixed(1)}/${c.tb[1].toFixed(1)}</span><span class="dir">${tbDir}</span>${bar(c.tbWorst)}</div><p class="small muted" style="grid-column:1/-1">The ${worse} split is the worse one, so it sets the centering grade.</p>`;
+}
+function evPos(e, c) { c = c || $('#rv'); const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height, c.width / r.width]; }
+function drawLoupe(px, py, clientX) {
+  const s = cur(), L = $('#loupe'), lx = L.getContext('2d'), wrap = $('#rvwrap').getBoundingClientRect();
+  L.style.display = 'block'; L.style.left = (clientX - wrap.left < wrap.width / 2 ? wrap.width - 136 : 8) + 'px';
+  lx.imageSmoothingEnabled = true; lx.fillStyle = '#111'; lx.fillRect(0, 0, 256, 256);
+  const cx = px / rv.olScale, cy = py / rv.olScale, r = Math.max(14, CV.quadStats(rv.olQuad).pxPerMm * 2.2), z = 256 / (2 * r);
+  drawRegion(lx, s.photo, cx - r, cy - r, 2 * r, 2 * r, 0, 0, 256, 256);
+  const q = rv.olQuad.map(p => [(p[0] - cx + r) * z, (p[1] - cy + r) * z]);
+  lx.strokeStyle = '#3DDC84'; lx.lineWidth = 1.5; lx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1]; lx.moveTo(a[0] - dx * 0.2, a[1] - dy * 0.2); lx.lineTo(b[0] + dx * 0.2, b[1] + dy * 0.2); }
+  lx.stroke();
+}
+function pickLine(s, px, py, k) {
+  let best = null, bd = 1e9;
+  for (const id of LINES) { const [hx, hy] = handlePos(s, id), d = Math.hypot(hx - px, hy - py); if (d < bd) { bd = d; best = id; } }
+  if (bd < 24 * k) return best;
+  best = null; bd = 1e9;
+  for (const id of LINES) { const p = linePos(s, id), d = Math.abs((isVert(id) ? px : py) - p); if (d < bd) { bd = d; best = id; } }
+  return bd < 12 * k ? best : null;
+}
+function commitLine(s, id) { if (id[0] === 'o') applyOuter(s); else analyze(s); }
+function nudge(dir) {
+  const s = cur(), id = rv.sel; if (!id) return;
+  setLine(s, id, linePos(s, id) + dir * 0.5); commitLine(s, id); drawReview();
+}
+function bindReview() {
+  const c = $('#rv');
+  c.addEventListener('pointerdown', e => {
+    const [px, py, k] = evPos(e), s = cur(); if (!s) return;
+    if (rv.outline) {
+      const sc = rv.olScale; let best = -1, bd = 1e9;
+      rv.olQuad.forEach((p, i) => { const d = Math.hypot(p[0] * sc - px, p[1] * sc - py); if (d < bd) { bd = d; best = i; } });
+      if (bd < 44 * k) { const cp = rv.olQuad[best]; rv.corner = best; rv.drag = { corner: best, ox: px - cp[0] * sc, oy: py - cp[1] * sc }; c.setPointerCapture(e.pointerId); drawLoupe(cp[0] * sc, cp[1] * sc, e.clientX); drawReview(); }
+      return;
+    }
+    const id = pickLine(s, px, py, k);
+    if (!id) return;
+    rv.sel = id; const p = linePos(s, id), vert = isVert(id);
+    rv.drag = { line: id, off: (vert ? px : py) - p, moved: false }; c.setPointerCapture(e.pointerId); drawReview();
+  });
+  c.addEventListener('pointermove', e => {
+    if (!rv.drag) return; const [px, py] = evPos(e), s = cur();
+    if (rv.drag.corner != null) { const nx = px - rv.drag.ox, ny = py - rv.drag.oy; rv.olQuad[rv.drag.corner] = [nx / rv.olScale, ny / rv.olScale]; drawReview(); drawLoupe(nx, ny, e.clientX); return; }
+    const id = rv.drag.line; setLine(s, id, (isVert(id) ? px : py) - rv.drag.off); rv.drag.moved = true; drawReview();
+  });
+  const end = () => {
+    if (!rv.drag) return; const d = rv.drag; rv.drag = null; $('#loupe').style.display = 'none';
+    if (d.line && d.moved) { commitLine(cur(), d.line); drawReview(); }
+  };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  // close-up: drag either line of the selected side at high zoom
+  const cu = $('#cu');
+  const pts = new Map(); let pinch = null;
+  const pd = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  cu.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) {   // second finger: pinch to zoom; undo any line move the first finger started
+      const d = rv.drag; if (d && d.cu && d.moved) setLine(cur(), d.line, d.orig);
+      rv.drag = null; rv.cuFreeze = null; pinch = { d0: pd(), z0: rv.cuZoom }; drawReview(); return;
+    }
+    if (pts.size > 2 || pinch) return;
+    const s = cur(), R = rv.cu; if (!s || !R) return;
+    const [px, py] = evPos(e, cu), vx = R.sx + px / R.z, vy = R.sy + py / R.z, a = R.vert ? vx : vy;
+    const ids = ['o' + R.side, 'i' + R.side], id = ids.sort((m, n) => Math.abs(linePos(s, m) - a) - Math.abs(linePos(s, n) - a))[0];
+    rv.sel = id; rv.cuFreeze = R; rv.drag = { cu: true, line: id, off: a - linePos(s, id), orig: linePos(s, id), moved: false }; cu.setPointerCapture(e.pointerId); drawReview();
+  });
+  cu.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const z = Math.max(1, Math.min(6, pinch.z0 * pd() / Math.max(1, pinch.d0))); if (Math.abs(z - rv.cuZoom) > 0.02) { rv.cuZoom = Math.round(z * 10) / 10; drawReview(); } return; }
+    if (!rv.drag || !rv.drag.cu) return; const s = cur(), R = rv.cuFreeze, [px, py] = evPos(e, cu);
+    const a = R.vert ? R.sx + px / R.z : R.sy + py / R.z; setLine(s, rv.drag.line, a - rv.drag.off); rv.drag.moved = true; drawReview();
+  });
+  const cuEnd = e => { pts.delete(e.pointerId); if (pinch) { if (!pts.size) pinch = null; return; } if (!rv.drag || !rv.drag.cu) return; const d = rv.drag; rv.drag = null; rv.cuFreeze = null; if (d.moved) commitLine(cur(), d.line); drawReview(); };
+  cu.addEventListener('pointerup', cuEnd); cu.addEventListener('pointercancel', cuEnd);
+  document.querySelectorAll('#cu-sides button').forEach(b => b.onclick = () => { rv.sel = (rv.sel ? rv.sel[0] : 'i') + b.dataset.k; drawReview(); });
+  document.querySelectorAll('#cu-pos button').forEach((b, i) => b.onclick = () => { rv.cuPos = [0.15, 0.5, 0.85][i]; drawReview(); });
+  document.querySelectorAll('#cu-line button').forEach(b => b.onclick = () => { rv.sel = b.dataset.t + (rv.sel || 'iL')[1]; drawReview(); });
+  document.querySelectorAll('#cu-zoom button[data-d]').forEach(b => b.onclick = () => { rv.cuZoom = stepZoom(rv.cuZoom, +b.dataset.d); drawReview(); });
+  // Corner tiles: tap to pick. On the picked tile, one finger moves the corner (finely, at the tile's magnification);
+  // two fingers zoom (1-6x) and pan, like a photo, so you can slide along a straight edge and line it up.
+  TILE_ORDER.forEach(i => {
+    const cv = $('#ct-' + i), pts = new Map(); let drag = null, pinch = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    cv.addEventListener('pointerdown', e => {
+      if (rv.corner !== i) return;                         // first tap just selects (button click)
+      pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+      if (pts.size === 2) {
+        if (drag && drag.moved) rv.olQuad[i] = drag.orig.slice(); drag = null; rv.tileFreeze = null;
+        const R = cv.getBoundingClientRect(), v = cornerView(cur(), i), [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        pinch = { d0: dist(), z0: rv.tileV[i].z, P: [v.x0 + (mx - R.left) / R.width * 2 * v.r, v.y0 + (my - R.top) / R.height * 2 * v.r] };
+        drawReview(); return;
+      }
+      if (pts.size > 2 || pinch) return;
+      const v = cornerView(cur(), i); rv.tileFreeze = { i, v }; drag = { x: e.clientX, y: e.clientY, orig: rv.olQuad[i].slice(), moved: false };
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pinch && pts.size === 2) {
+        // keep the photo point that was under your fingers under your fingers (zoom + pan together)
+        const tv = rv.tileV[i], R = cv.getBoundingClientRect(), [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        const z = Math.max(1, Math.min(6, pinch.z0 * dist() / Math.max(1, pinch.d0)));
+        if (z < 1.03) { tv.z = 1; tv.ox = 0; tv.oy = 0; }
+        else { tv.z = z; tv.ox = 0; tv.oy = 0; const v = cornerView(cur(), i);
+          tv.ox = pinch.P[0] - (mx - R.left) / R.width * 2 * v.r + v.r - (v.x0 + v.r);
+          tv.oy = pinch.P[1] - (my - R.top) / R.height * 2 * v.r + v.r - (v.y0 + v.r); }
+        drawReview(); e.preventDefault(); return;
+      }
+      if (!drag) return;
+      const v = rv.tileFreeze.v, k = 2 * v.r / cv.getBoundingClientRect().width;   // photo px per screen px
+      const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
+      drag.moved = true; rv.olQuad[i] = [drag.orig[0] + dx, drag.orig[1] + dy]; drawReview(); e.preventDefault();
+    });
+    const end = e => { pts.delete(e.pointerId); if (pinch) { if (!pts.size) pinch = null; return; } if (drag) { drag = null; rv.tileFreeze = null; drawReview(); } };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  });
+  $('#enh').checked = ENH;
+  $('#enh').onchange = e => { ENH = e.target.checked; try { localStorage.setItem('pregrade.enhance', ENH ? '1' : '0'); } catch (er) {} for (const k of ['front', 'back']) { const sd = state.sides[k]; if (sd) sd.cuCache = null; } drawReview(); };
+  TILE_ORDER.forEach(i => $('#ctb-' + i).onclick = () => { rv.corner = i; drawReview(); });
+  $('#dp-l').onclick = () => nudgeCorner(-1, 0); $('#dp-r').onclick = () => nudgeCorner(1, 0);
+  $('#dp-u').onclick = () => nudgeCorner(0, -1); $('#dp-d').onclick = () => nudgeCorner(0, 1);
+  $('#nudge-minus').onclick = () => nudge(-1);
+  $('#nudge-plus').onclick = () => nudge(1);
+  $('#rv-reset').onclick = () => {
+    const s = cur(); s.quad = s.quadAuto.map(p => p.slice()); s.b = Object.assign({}, s.bAuto);
+    s.canon = CV.toCanonical(s.img, s.quad); s.view = null; analyze(s); drawReview();
+  };
+  $('#rv-outline').onclick = () => { rv.outline = true; rv.firstOutline = false; rv.olQuad = cur().quad.map(p => p.slice()); setOutlineUi(); };
+  $('#ol-cancel').onclick = () => { rv.outline = false; setOutlineUi(); };
+  $('#ol-retake').onclick = () => openCapture(state.step, true);
+  $('#ol-outer').onclick = async () => {
+    const s = cur(); busy('Finding the outer edge…'); await nextFrame();
+    const nq = CV.expandFull(s.img, CV.orderPortrait(rv.olQuad.map(p => p.slice())), true);
+    busy('');
+    if (nq) { const snap = CV.detectCard(s.img, { rough: nq, band: Math.max(3, CV.quadStats(nq).pxPerMm * 0.5), near: true, expand: false }); rv.olQuad = (snap.quad || nq).map(p => p.slice()); drawReview(); }
+    else { $('#rv-notes').innerHTML = '<li class="warn">Couldn\'t find a clear outer edge around the outline. Drag the corners onto the card\'s outer edge.</li>'; }
+  };
+  $('#ol-apply').onclick = async () => {
+    const s = cur(), nq = CV.orderPortrait(rv.olQuad.map(p => p.slice()));
+    const changed = nq.some((p, i) => Math.hypot(p[0] - s.quad[i][0], p[1] - s.quad[i][1]) > 0.5);
+    if (changed) {
+      busy('Re-measuring…'); await nextFrame();
+      // You placed the corners: snap only a hair (≤0.3 mm) onto the nearest real edge, so your placement wins.
+      const ppm = CV.quadStats(nq).pxPerMm;
+      const snap = CV.detectCard(s.img, { rough: nq, band: Math.max(3, ppm * 0.3), near: true });
+      const ok = snap.quad && snap.quad.every((p, i) => Math.hypot(p[0] - nq[i][0], p[1] - nq[i][1]) < Math.max(3, ppm * 0.35));
+      s.quad = ok ? snap.quad : nq; s.auto = true;
+      s.det = Object.assign({}, s.det, { ok: true, conf: 1, quad: s.quad, edgeWidthMm: ok ? snap.edgeWidthMm : s.det.edgeWidthMm });
+      measure(s, true); busy('');
+    }
+    rv.outline = false; rv.firstOutline = false; setOutlineUi();
+  };
+  $('#rv-retake').onclick = () => openCapture(state.step, true);
+  $('#rv-next').onclick = () => {
+    if (state.editing || state.step === 'back') { state.editing = false; openResults(); }
+    else openCapture('back');
+  };
+  window.addEventListener('resize', () => { if (!$('#review').hidden) drawReview(); });
+}
+
+/* ---------- results ---------- */
+function dismissed(s, key) { return !!(s.dismiss && s.dismiss[key]); }
+function measurementsOf(s) {
+  let a = 0, n = 0;
+  s.cond.surface.sides.forEach((v, i) => { if (v.skipped) return; n += v.n; if (!dismissed(s, 's' + i)) a += v.a; });
+  return { cent: { worst: s.cent.worst }, cornerFr: s.cond.corners.map((c, i) => dismissed(s, 'c' + i) ? 0 : c.frac), edgeFr: s.cond.edges.map((e, i) => dismissed(s, 'e' + i) ? 0 : e.frac), surfFr: n ? a / n : 0 };
+}
+function compute() {
+  const F = state.sides.front, B = state.sides.back;
+  return GRADE.estimate({ front: measurementsOf(F), back: B ? measurementsOf(B) : null, flags: state.flags, ai: state.aiPoints, useAi: state.useAi });
+}
+// Borderline: each border line is only known to about ±0.1 mm. If that much could move a card across a grade limit, say so.
+const LINE_TOL = 0.1;
+function centBand(s) {
+  const e = LINE_TOL * CV.MM, b = s.b, dl = 100 * e / (b.L + b.R), dt = 100 * e / (b.T + b.B), c = s.cent;
+  return { lo: Math.max(50, c.lrWorst - dl, c.tbWorst - dt), hi: Math.max(c.lrWorst + dl, c.tbWorst + dt) };
+}
+function computeAt(mode, only) {
+  const m = k => { const s = state.sides[k]; if (!s) return null; const r = measurementsOf(s); if (!only || only === k) r.cent = { worst: centBand(s)[mode] }; return r; };
+  return GRADE.estimate({ front: m('front'), back: m('back'), flags: state.flags, ai: state.aiPoints, useAi: state.useAi });
+}
+function borderline() {
+  const lo = computeAt('lo'), hi = computeAt('hi'), g = r => r.grade;
+  const cos = lo.results.map((r, i) => ({ co: r.co, best: r, worst: hi.results[i] })).filter(x => g(x.best) !== g(x.worst));
+  const psa = cos.find(x => x.co === 'PSA');
+  if (!psa) return null;
+  // which side does it, and which limit sits inside its range
+  const sides = ['front', 'back'].filter(k => state.sides[k] && computeAt('lo', k).results[0].grade !== computeAt('hi', k).results[0].grade);
+  const k = sides[0] || 'front', s = state.sides[k], band = centBand(s), col = k === 'front' ? 1 : 2;
+  const lim = GRADE.STANDARDS.PSA.rows.map(r => [r[0], r[col]]).filter(([, l]) => l >= band.lo && l < band.hi).sort((a, b) => b[1] - a[1])[0];
+  return { cos, psa, side: k, band, lim, now: s.cent.worst };
+}
+function renderBorderline() {
+  const bl = state.demo ? null : borderline(), box = $('#bl'); box.hidden = !bl; if (!bl) return;
+  const f = v => `${v.toFixed(1)}/${(100 - v).toFixed(1)}`, side = bl.side === 'front' ? 'front' : 'back';
+  $('#bl-title').textContent = `Borderline: PSA ${GRADE.fmt(bl.psa.worst.grade)} or ${GRADE.fmt(bl.psa.best.grade)}`;
+  $('#bl-why').textContent = `The ${side} centering measures ${f(bl.now)}.` + (bl.lim ? ` PSA's limit for a ${bl.lim[0]} is ${bl.lim[1]}/${100 - bl.lim[1]} on the ${side}.` : '') +
+    ` Moving one border line by just ${LINE_TOL} mm gives anything from ${f(bl.band.lo)} to ${f(bl.band.hi)}, so this is too close to call from a photo. Check the ${side} lines at high zoom, or retake in sharper light. In hand, a grader could go either way.`;
+  const fmtR = r => GRADE.fmt(r.grade);
+  $('#bl-cos').textContent = 'Could land: ' + bl.cos.map(x => `${x.co} ${fmtR(x.worst)}–${fmtR(x.best)}`).join(' · ');
+  $('#bl-fix').textContent = `Re-check ${side} lines`;
+  $('#bl-fix').onclick = () => { state.editing = true; state.step = bl.side; markDirty(); openReview(); };
+}
+function callText(est) {
+  const r = Object.fromEntries(est.results.map(x => [x.co, x])), psa = r.PSA, bgs = r.BGS, fmt = GRADE.fmt;
+  const lim = (psa.limit || '').toLowerCase();
+  if (psa.grade === 10) return [`Submit it. This card measures like a PSA 10.`, `Centering and every condition check clear PSA's Gem Mint bar${psa.note ? ', but ' + psa.note.toLowerCase() : ''}. Check the surface in hand before you pay for grading.`];
+  if (bgs.grade >= 9.5 && psa.grade === 9) return [`BGS is the better bet: ${bgs.label} vs PSA ${psa.grade}.`, `PSA would likely stop at 9 because of ${lim}. Beckett's subgrades let a strong card carry one weaker area.`];
+  if (psa.grade === 9) return [`PSA 9 territory, held back by ${lim}.`, `Grade it only if the price gap between raw and a PSA 9 covers the fee. A 10 is unlikely with this ${lim}.`];
+  if (psa.grade >= 7) return [`Keep it raw unless it's a valuable card.`, `Expect around PSA ${psa.grade} (${psa.label}). ${psa.limit} is what pulls it down.`];
+  return [`Not worth grading for value.`, `Expect PSA ${psa.grade} or lower. ${psa.limit} is the main problem.`];
+}
+function openResults() {
+  state.step = 'results'; show('results');
+  $('#res-ex').hidden = !state.demo;
+  $('#cardname').value = state.name || ''; $('#cardname').disabled = state.demo;
+  $('#edit-back').hidden = !state.sides.back;
+  updateSaveBar();
+  $('#delete-card').hidden = !state.savedId;
+  renderFlags(); renderResults(); renderCardHead(); renderDefects(); renderAiPanel(); renderPrice();
+  if (!state.ref && !state.demo && !state.idTried) autoIdentify();
+}
+function renderResults() {
+  const est = compute(); state.est = est;
+  const [big, why] = callText(est); $('#call').textContent = big; $('#call-why').textContent = why;
+  renderBorderline();
+  $('#verdict').innerHTML = `<thead><tr><th>Company</th><th>Estimate</th><th>Held back by</th></tr></thead><tbody>` + est.results.map(r => `<tr class="${r === est.best ? 'best' : ''}"><td class="co">${r.co}</td><td><span class="grade">${esc(r.label)}</span>${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}</td><td>${esc(r.limit)}</td></tr>`).join('') + `</tbody>`;
+  const B = state.sides.back;
+  $('#verdict-note').textContent = (B ? '' : 'Back not photographed, so grades assume a clean, centred back. ') + `Highlighted row: the slab most likely to read best. Standards checked ${GRADE.STANDARDS.checked}.`;
+  const F = state.sides.front, P = est.points, fmt = GRADE.fmt, sub = GRADE.sub;
+  const cent = s => s ? `<span class="mono">${s.cent.lr[0].toFixed(1)}/${s.cent.lr[1].toFixed(1)}</span> <span class="small muted">L/R</span><div class="small muted">${esc(s.dirs.lr)}</div><span class="mono">${s.cent.tb[0].toFixed(1)}/${s.cent.tb[1].toFixed(1)}</span> <span class="small muted">T/B</span><div class="small muted">${esc(s.dirs.tb)}</div>` : '<span class="muted">—</span>';
+  const corners = side => side ? side.corners.map(v => fmt(sub(v))).join(' · ') : '—';
+  const edges = side => side ? side.edges.map(v => fmt(sub(v))).join(' · ') : '—';
+  const PF = P.perSide.F, PB = P.perSide.B;
+  $('#factors').innerHTML = `<thead><tr><th>Factor</th><th>Front</th><th>Back</th><th>Sub</th></tr></thead><tbody>
+    <tr><td>Centering</td><td>${cent(F)}</td><td>${cent(B)}</td><td class="grade">${fmt(est.results[1].subs[0])}</td></tr>
+    <tr><td>Corners<div class="small muted">TL · TR · BR · BL</div></td><td class="mono small">${corners(PF)}</td><td class="mono small">${corners(PB)}</td><td class="grade">${fmt(est.subs.corners)}</td></tr>
+    <tr><td>Edges<div class="small muted">T · R · B · L</div></td><td class="mono small">${edges(PF)}</td><td class="mono small">${edges(PB)}</td><td class="grade">${fmt(est.subs.edges)}</td></tr>
+    <tr><td>Surface</td><td class="mono small">${fmt(sub(PF.surface))}</td><td class="mono small">${PB ? fmt(sub(PB.surface)) : '—'}</td><td class="grade">${fmt(est.subs.surface)}</td></tr>
+  </tbody>`;
+}
+const SIDE_TO_EDGE = [3, 1, 0, 2];
+function maskedCanvas(s, x0, y0, w, h, outW) {
+  const c = canvasOf(outW, Math.round(outW * h / w)), x = c.getContext('2d'), src = canvasOf(CV.W, CV.H);
+  putImg(src, s.canon);
+  x.imageSmoothingEnabled = true; x.drawImage(src, x0, y0, w, h, 0, 0, c.width, c.height);
+  if ($('#show-mask').checked) {
+    const m = s.cond.mask, G = CV.geo(), ov = canvasOf(w, h), ox = ov.getContext('2d'), id = ox.createImageData(w, h);
+    const cols = { 1: [224, 36, 154], 2: [16, 181, 214], 3: [242, 169, 0] };
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      const gi = (y0 + yy) * CV.W + x0 + xx, v = m[gi]; if (!v) continue;
+      const key = v === 1 ? (G.cr[gi] >= 0 ? 'c' + G.cr[gi] : 'e' + SIDE_TO_EDGE[G.sd[gi]]) : v === 2 ? 's' + G.sd[gi] : null;
+      if (key && dismissed(s, key)) continue;
+      const p = (yy * w + xx) * 4, cc = cols[v]; id.data[p] = cc[0]; id.data[p + 1] = cc[1]; id.data[p + 2] = cc[2]; id.data[p + 3] = 230;
+    }
+    ox.putImageData(id, 0, 0); x.drawImage(ov, 0, 0, c.width, c.height);
+  }
+  return c;
+}
+const ZONE_NAME = { c: ['top-left corner', 'top-right corner', 'bottom-right corner', 'bottom-left corner'], e: ['top edge', 'right edge', 'bottom edge', 'left edge'], s: ['left border', 'right border', 'top border', 'bottom border'] };
+const CAT = { c: 'corners', e: 'edges', s: 'surface' };
+function defectsOf(s) {
+  const out = [];
+  s.cond.corners.forEach((c, i) => { if (c.frac >= 0.004) out.push({ kind: 'c', i, frac: c.frac, what: 'Whitening' }); });
+  s.cond.edges.forEach((e, i) => { if (e.frac >= 0.002) out.push({ kind: 'e', i, frac: e.frac, what: 'Whitening' }); });
+  s.cond.surface.sides.forEach((v, i) => { if (!v.skipped && v.n && v.a / v.n >= 0.004) out.push({ kind: 's', i, frac: v.a / v.n, what: 'Spots or scratches' }); });
+  return out;
+}
+function spotsOf(s, d) { return (s.cond.spots || []).filter(p => p.key === d.kind + d.i); }
+function defectCrop(s, d) {
+  const z = 80;   // 8 mm square
+  if (d.kind === 'c') return [[0, 0], [CV.W - z, 0], [CV.W - z, CV.H - z], [0, CV.H - z]][d.i].concat([z]);
+  const sp = spotsOf(s, d)[0], cc = sp ? [sp.x, sp.y] : CV.zoneCenter(s.cond, d.kind, d.i) || [CV.W / 2, CV.H / 2];
+  return [Math.max(0, Math.min(CV.W - z, Math.round(cc[0] - z / 2))), Math.max(0, Math.min(CV.H - z, Math.round(cc[1] - z / 2))), z];
+}
+// Where the biggest spot is, in words a person can find on the card in hand.
+function spotWhere(s, d) {
+  const sp = spotsOf(s, d), n = sp.length; if (!n) return '';
+  const b = sp[0], mm = v => Math.max(1, Math.round(v / CV.MM)), size = Math.max(b.x1 - b.x0, b.y1 - b.y0) / CV.MM;
+  const sz = size < 0.3 ? 'a tiny spot' : `about ${size.toFixed(1)} mm long`;
+  let where;
+  if (d.kind === 'c') where = 'Right at the corner';
+  else if (d.kind === 'e') where = d.i === 0 || d.i === 2 ? `${mm(b.x)} mm from the left end` : `${mm(b.y)} mm down from the top`;
+  else where = (d.i < 2 ? `${mm(b.y)} mm down from the top` : `${mm(b.x)} mm from the left`) + ` on the ${['left', 'right', 'top', 'bottom'][d.i]} border`;
+  return `${where}, ${sz}` + (n > 1 ? `. ${n} spots here; the red dots on the mini card show all of them.` : '.');
+}
+// Mini card with a dot for each spot in this zone (biggest one larger).
+function locatorCanvas(s, d) {
+  const c = canvasOf(60, 84), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 60, 84);
+  x.strokeStyle = '#8A8F98'; x.lineWidth = 2; x.beginPath(); x.roundRect(3, 3, 54, 78, 5); x.stroke();
+  spotsOf(s, d).slice(0, 12).forEach((p, j) => { x.fillStyle = '#E0249A'; x.beginPath(); x.arc(3 + p.x / CV.W * 54, 3 + p.y / CV.H * 78, j ? 2.6 : 4.2, 0, 7); x.fill(); });
+  if (d.kind === 'c' && !spotsOf(s, d).length) { const p = [[6, 6], [54, 6], [54, 78], [6, 78]][d.i]; x.fillStyle = '#E0249A'; x.beginPath(); x.arc(p[0], p[1], 4, 0, 7); x.fill(); }
+  return c;
+}
+// Ring around each spot inside the thumbnail, so the eye lands on it.
+function ringSpots(thumb, s, d, x0, y0, z) {
+  const x = thumb.getContext('2d'), k = thumb.width / z;
+  x.strokeStyle = '#E0249A'; x.lineWidth = 2.5;
+  for (const p of spotsOf(s, d).slice(0, 6)) {
+    const cx = (p.x - x0) * k, cy = (p.y - y0) * k, r = Math.max(9, (Math.max(p.x1 - p.x0, p.y1 - p.y0) / 2 + 4) * k);
+    if (cx < -r || cy < -r || cx > thumb.width + r || cy > thumb.height + r) continue;
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+  }
+}
+function renderDefects() {
+  const cards = $('#cards'), list = $('#defects'); cards.innerHTML = ''; list.innerHTML = '';
+  const base = compute(); let count = 0;
+  for (const k of ['front', 'back']) {
+    const s = state.sides[k]; if (!s) continue;
+    const fig = document.createElement('figure'), cv = maskedCanvas(s, 0, 0, CV.W, CV.H, 420);
+    const cap = document.createElement('figcaption'); cap.innerHTML = `<span>${k === 'front' ? 'Front' : 'Back'}</span><span class="mono">${s.cent.lr[0].toFixed(0)}/${s.cent.lr[1].toFixed(0)} · ${s.cent.tb[0].toFixed(0)}/${s.cent.tb[1].toFixed(0)}</span>`;
+    fig.append(cv, cap); cards.append(fig);
+    const skipped = s.cond.surface.sides.map((v, i) => v.skipped ? ['left', 'right', 'top', 'bottom'][i] : null).filter(Boolean);
+    const lit = [...s.cond.corners.map((c, i) => c.light ? ZONE_NAME.c[i] : null), ...s.cond.edges.map((e, i) => e.light ? ZONE_NAME.e[i] : null)].filter(Boolean);
+    if (lit.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = `${k === 'front' ? 'Front' : 'Back'}: too much glare or uneven light on the ${lit.join(', ')} to judge whitening, so ${lit.length > 1 ? 'they weren\'t' : 'it wasn\'t'} scored. Retake in softer light, or check by eye.`; list.append(p); }
+    if (skipped.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = `${k === 'front' ? 'Front' : 'Back'}: the ${skipped.join(', ')} border${skipped.length > 1 ? 's have' : ' has'} artwork or holo pattern in it, so spots there weren't scored. Check those by eye.`; list.append(p); }
+    for (const d of defectsOf(s)) {
+      count++;
+      const key = d.kind + d.i, off = dismissed(s, key), cat = CAT[d.kind];
+      s.dismiss = s.dismiss || {}; s.dismiss[key] = !off; const alt = compute(); s.dismiss[key] = off;
+      const now = base.subs[cat], other = alt.subs[cat], psaNow = base.results[0].grade, psaAlt = alt.results[0].grade;
+      const impact = off
+        ? `Not counted. If it is there, ${cat} drops to ${GRADE.fmt(other)}${psaAlt !== psaNow ? ` and PSA to ${psaAlt}` : ''}.`
+        : (other !== now ? `Counted: ${cat} ${GRADE.fmt(now)}. If it's not there: ${GRADE.fmt(other)}${psaAlt !== psaNow ? `, PSA ${psaAlt}` : ''}.` : `Counted, but too small to change the ${cat} grade on its own.`);
+      const [x0, y0, z] = defectCrop(s, d), row = document.createElement('div');
+      row.className = 'defect' + (off ? ' off' : '');
+      const thumb = maskedCanvas(s, x0, y0, z, z, 220); thumb.className = 'dthumb'; ringSpots(thumb, s, d, x0, y0, z);
+      const wrap = document.createElement('div'); wrap.className = 'dwrap'; const loc = locatorCanvas(s, d); loc.className = 'dloc'; wrap.append(thumb, loc);
+      { // keep the mini card on the side away from the spot
+        const sp = spotsOf(s, d)[0], fx = sp ? (sp.x - x0) / z : [0, 1, 1, 0][d.i], fy = sp ? (sp.y - y0) / z : [0, 0, 1, 1][d.i];
+        Object.assign(loc.style, fx > 0.5 ? { left: '4px', right: 'auto' } : { right: '4px', left: 'auto' }, fy > 0.5 ? { top: '4px', bottom: 'auto' } : { bottom: '4px', top: 'auto' });
+      }
+      const where = spotWhere(s, d);
+      row.innerHTML = `<div class="dinfo"><b>${k === 'front' ? 'Front' : 'Back'} · ${ZONE_NAME[d.kind][d.i]}</b>${where ? `<span class="dwhere">${esc(where)}</span>` : ''}<span class="small muted">${d.what} on ${(d.frac * 100).toFixed(1)}% of that area</span><span class="small">${esc(impact)}</span><div class="seg small"><button type="button" class="${off ? '' : 'on'}" data-v="1">I see it</button><button type="button" class="${off ? 'on' : ''}" data-v="0">Not there</button></div></div>`;
+      row.prepend(wrap);
+      row.querySelectorAll('button').forEach(b => b.onclick = () => { s.dismiss = s.dismiss || {}; s.dismiss[key] = b.dataset.v === '0'; markDirty(); renderResults(); renderCardHead(); renderDefects(); });
+      list.append(row);
+    }
+  }
+  if (!count) { const p = document.createElement('p'); p.className = 'small'; p.textContent = 'Nothing flagged on the corners, edges or plain borders. Still check under a lamp in hand.'; list.prepend(p); }
+  $('#defect-count').textContent = count ? `${count} flagged` : '';
+}
+const FLAGS = [['crease', 'Crease or bend'], ['dent', 'Dent or indent'], ['scratch', 'Scratches on holo'], ['printline', 'Print lines'], ['stain', 'Stain or mark']];
+function renderFlags() {
+  $('#flags').innerHTML = FLAGS.map(([k, l]) => `<label><input type="checkbox" id="fl-${k}" ${state.flags[k] ? 'checked' : ''}> ${l}</label>`).join('');
+  FLAGS.forEach(([k]) => $('#fl-' + k).onchange = e => { state.flags[k] = e.target.checked; markDirty(); renderResults(); renderCardHead(); });
+}
+
+/* ---------- Claude second opinion ---------- */
+function renderAiPanel() {
+  $('#ai-panel').hidden = !sampleApi;
+  const out = $('#ai-out');
+  if (!state.ai) { out.innerHTML = ''; $('#ai-go').disabled = false; $('#ai-go').textContent = 'Ask Claude to inspect'; return; }
+  const a = state.ai, list = arr => (arr || []).map(i => `<li>${esc(i)}</li>`).join('');
+  out.innerHTML = `<div class="notes" style="margin-top:4px"><li class="${a.confidence === 'low' ? 'warn' : 'ok'}">${esc(a.summary || '')}</li></div>
+    <ul class="small" style="margin:8px 0 0;padding-left:18px">${list((a.front && a.front.issues) || [])}${list((a.back && a.back.issues) || [])}</ul>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="use-ai" ${state.useAi ? 'checked' : ''}> Use Claude's findings in the grades</label>`;
+  $('#use-ai').onchange = e => { state.useAi = e.target.checked; markDirty(); renderResults(); renderCardHead(); };
+}
+function toBlob(canvas, q) { return new Promise(r => canvas.toBlob(r, 'image/jpeg', q || 0.88)); }
+async function runAi() {
+  const btn = $('#ai-go'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Inspecting…';
+  try {
+    const imgs = [], labels = [];
+    for (const k of ['front', 'back']) { const s = state.sides[k]; if (!s) continue; const c = canvasOf(CV.W, CV.H); putImg(c, s.canon); imgs.push(await toBlob(c)); labels.push(`${k} (straightened, 10 px/mm)`); }
+    // corner mosaic: 8 corners at 3x
+    const z = 70, m = canvasOf(4 * z * 3, 2 * z * 3), mx = m.getContext('2d'); mx.imageSmoothingEnabled = false;
+    ['front', 'back'].forEach((k, row) => { const s = state.sides[k]; if (!s) return; const src = canvasOf(CV.W, CV.H); putImg(src, s.canon); [[0, 0], [CV.W - z, 0], [CV.W - z, CV.H - z], [0, CV.H - z]].forEach((p, i) => mx.drawImage(src, p[0], p[1], z, z, i * z * 3, row * z * 3, z * 3, z * 3)); });
+    imgs.push(await toBlob(m, 0.92)); labels.push('corner close-ups: row 1 front TL TR BR BL, row 2 back TL TR BR BL');
+    let lim = null; try { lim = await sampleApi.limits(); } catch (e) {}
+    const maxImgs = lim && typeof lim.images === 'number' ? lim.images : imgs.length;
+    if (lim && lim.images === false) throw { code: 'no_images' };
+    const send = imgs.slice(0, Math.max(1, maxImgs)), sentLabels = labels.slice(0, send.length);
+    const prompt = `You are a strict trading card pre-grader. You get photos of one Pokémon card: ${sentLabels.map((l, i) => `image ${i + 1} = ${l}`).join('; ')}.
+Look for: corner whitening or rounding, edge whitening or chipping, scratches, scuffs, print lines, dents, creases, stains, loss of gloss. Ignore centering. Ignore glare reflections, but say if glare hides an area. Judge only what is visible; say so if the photo is too soft.
+Reply with JSON only, no prose: {"front":{"corners":[TL,TR,BR,BL],"edges":n,"surface":n,"issues":["short sentence", ...]},"back":{same or null},"confidence":"low"|"medium"|"high","summary":"one or two sentences"}. Scores use the 1-10 half-point scale where 10 is flawless under magnification.`;
+    let res;
+    if (typeof sampleApi.json === 'function') res = await sampleApi.json(prompt, { images: send, modelTier: 'default' });
+    else { const t = await sampleApi(prompt, { images: send, modelTier: 'default' }); res = JSON.parse((t.text || '').replace(/^[^{]*/, '').replace(/[^}]*$/, '')); }
+    if (res && res.value && !res.front) res = res.value;
+    state.ai = res;
+    const sides = [res.front, res.back].filter(Boolean), num = v => Math.max(1, Math.min(10, Number(v) || 10));
+    const comb = arr => arr.length > 1 ? 0.7 * Math.min(...arr) + 0.3 * Math.max(...arr) : arr[0];
+    state.aiPoints = {
+      corners: comb(sides.map(s => { const c = (s.corners || [10]).map(num); return 0.7 * Math.min(...c) + 0.3 * c.reduce((a, b) => a + b, 0) / c.length; })) * 100,
+      edges: comb(sides.map(s => num(s.edges))) * 100,
+      surface: comb(sides.map(s => num(s.surface))) * 100
+    };
+    state.useAi = true; renderAiPanel(); renderResults();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Ask Claude to inspect';
+    const msg = e && e.code === 'rate_limited' ? 'Claude is busy right now. Try again in a minute.' : e && e.code === 'not_granted' ? 'Claude inspection was not allowed for this page.' : e && e.code === 'no_images' ? 'Image inspection is not available here.' : 'Claude could not inspect the card this time. Try again.';
+    $('#ai-out').innerHTML = `<div class="notes"><li class="warn">${esc(msg)}</li></div>`;
+    if (e && e.code === 'not_granted') $('#ai-panel').hidden = true;
+  }
+}
+
+/* ---------- demo ---------- */
+let demoCache = null;
+function buildDemo() {
+  if (demoCache) return demoCache;
+  const mk = (side, spec, quad) => {
+    const cc = DEMO.makeCardCanvas(canvasOf, side, spec), cd = cc.getContext('2d').getImageData(0, 0, cc.width, cc.height);
+    const ph = DEMO.composePhoto(cd, quad, DEMO.DEMO.pw, DEMO.DEMO.ph, side === 'front' ? 11 : 23, CV);
+    const pc = canvasOf(ph.width, ph.height); putImg(pc, ph);
+    const id = pc.getContext('2d').getImageData(0, 0, pc.width, pc.height);
+    return processSide({ img: id, canvas: pc, scale: 1 });
+  };
+  demoCache = { front: mk('front', DEMO.DEMO.front, DEMO.DEMO.frontQuad), back: mk('back', DEMO.DEMO.back, DEMO.DEMO.backQuad) };
+  return demoCache;
+}
+async function openDemo() {
+  busy('Building the example…'); await nextFrame();
+  const d = buildDemo(); busy('');
+  Object.assign(state, { sides: { front: d.front, back: d.back }, flags: {}, ai: null, aiPoints: null, useAi: false, demo: true, editing: false, savedId: null, name: '', ref: null, price: null, dirty: false, chSide: 'front' });
+  openResults();
+}
+
+/* ---------- sources ---------- */
+function renderSources() {
+  const items = [
+    `<b>PSA</b>: Gem Mint 10 needs about 55/45 front and 75/25 back; older PSA wording said 55/45 to 60/40, so the app flags 55–60 as a coin flip. 9 is 60/40 front, 90/10 back; lower grades loosen from there (psacard.com and collector guides, checked ${GRADE.STANDARDS.checked}).`,
+    `<b>CGC</b>: Pristine 10 is 50/50; Gem Mint 10 about 55/45 front, 75/25 back; Mint 9 is 60/40 and 90/10 (cgccards.com grading scale, checked ${GRADE.STANDARDS.checked}). 9.5 and 8.5 centering limits aren't published; the app interpolates them.`,
+    `<b>BGS</b>: centering subgrade 10 needs near 50/50 front and 55/45 back, 9.5 is 55/45 and 60/40, 9 is 60/40 and 65/35 (collector guides; Beckett's own page wasn't reachable). The overall grade is estimated from the four subgrades, capped at one point above the lowest.`,
+    `<b>SGC</b>: 10 needs about 55/45 front; Pristine needs near 50/50. Figures come from collector guides and vary between them, so treat SGC as the roughest estimate.`,
+    `<b>TAG</b>: 1000-point score; 990+ is Pristine, 950–989 Gem Mint 10, 900–949 a 9, then 50 points per half grade. Gem Mint centering is about 55/45 front and 65/35 back for TCG cards (taggrading.com, checked ${GRADE.STANDARDS.checked}). How TAG weights each factor isn't published; the app's weighting is its own.`,
+    `<b>Corners, edges and surface</b> are scored from whitening and spots found in the photo. The thresholds are the app's own heuristics, tuned on synthetic test cards, not on graded slabs. Treat them as a screen, not a verdict.`
+  ];
+  $('#sources').innerHTML = items.map(i => `<li>${i}</li>`).join('');
+}
+
+/* ---------- wiring ---------- */
+function startFlow() {
+  if (inFlow()) return;
+  startOrientation();
+  Object.assign(state, { sides: { front: null, back: null }, flags: {}, ai: null, aiPoints: null, useAi: false, demo: false, editing: false, savedId: null, created: null, name: '', ref: null, price: null, dirty: false, chSide: 'front', idTried: null, idGuess: null, idChoices: null });
+  openCapture('front');
+}
+$('#start').onclick = startFlow;
+$('#open-demo').onclick = openDemo;
+$('#take').onclick = () => $('#f-cam').click();
+$('#pick').onclick = () => $('#f-pick').click();
+$('#use-file').onclick = () => $('#f-pick').click();
+$('#f-cam').onchange = e => { const f = e.target.files[0]; e.target.value = ''; onFile(f); };
+$('#f-pick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; onFile(f); };
+$('#shoot').onclick = () => captureLive();
+document.querySelectorAll('#zoom-seg button').forEach(b => b.onclick = () => setZoom(+b.dataset.z));
+$('#skip-back').onclick = () => { state.sides.back = null; openResults(); };
+$('#show-mask').onchange = renderDefects;
+$('#save').onclick = saveCard;
+$('#delete-card').onclick = deleteCard;
+$('#edit-front').onclick = () => { state.editing = true; state.step = 'front'; markDirty(); openReview(); };
+$('#edit-back').onclick = () => { state.editing = true; state.step = 'back'; markDirty(); openReview(); };
+$('#ai-go').onclick = runAi;
+$('#nav-back').onclick = goBack;
+$('#sheet-ok').onclick = () => closeSheet(true);
+$('#sheet-cancel').onclick = () => closeSheet(false);
+$('#sheet').onclick = e => { if (e.target === $('#sheet')) closeSheet(false); };
+$('#cardname').oninput = () => { state.name = $('#cardname').value; markDirty(); updateNav(); };
+document.querySelectorAll('#ch-side button').forEach(b => b.onclick = () => { state.chSide = b.dataset.s; renderCardHead(); });
+$('#price-refresh').onclick = loadPrices;
+$('#b-search').oninput = renderBinder; $('#b-sort').onchange = renderBinder;
+$('#pc-save').onclick = () => { try { const v = $('#pc-token').value.trim(); if (v) localStorage.setItem('pregrade.pc', v); else localStorage.removeItem('pregrade.pc'); $('#pc-status').textContent = v ? 'Key saved on this phone' : 'Key removed'; } catch (e) { $('#pc-status').textContent = 'Couldn\'t save the key in this browser'; } };
+$('#wipe').onclick = async () => { if (await ask('Delete every saved card and its photos from this phone? This can\'t be undone.', 'Delete all')) { await DB.clear(); toast('All cards deleted'); showPrefs(); } };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = async () => {
+  const t = b.dataset.tab;
+  if (t === 'grade') return startFlow();
+  if (inFlow() && hasUnsavedFlow() && !await ask('Stop grading this card? The photos will be discarded.', 'Discard')) return;
+  if (t === 'binder') showBinder(); else showPrefs();
+});
+bindReview(); renderSources();
+try { history.replaceState({}, '', location.pathname + location.search); } catch (e) {}
+pushNav();
+migrateLegacy().then(showBinder, showBinder);
+(function hookClaude(tries) {
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('sample').then(s => { sampleApi = s || null; if (!$('#results').hidden) renderAiPanel(); }).catch(() => {});
+  } else if (tries < 6) setTimeout(() => hookClaude(tries + 1), 500 * (tries + 1));
+})(0);
+</script>
+</body>
+</html>
