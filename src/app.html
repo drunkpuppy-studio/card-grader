@@ -676,7 +676,7 @@ async function renderBinder() {
 /* ---------- saving and opening cards ---------- */
 function thumb(s) { const c = canvasOf(CV.W, CV.H); putImg(c, s.canon); const t = canvasOf(180, 252); t.getContext('2d').drawImage(c, 0, 0, 180, 252); return t.toDataURL('image/jpeg', 0.8); }
 async function sideRecord(s) {
-  const k = Math.min(1, 1800 / Math.max(s.photo.width, s.photo.height)), c = canvasOf(Math.round(s.photo.width * k), Math.round(s.photo.height * k));
+  const k = Math.min(1, HIRES / Math.max(s.photo.width, s.photo.height)), c = canvasOf(Math.round(s.photo.width * k), Math.round(s.photo.height * k));
   c.getContext('2d').drawImage(s.photo, 0, 0, c.width, c.height);
   const sc = p => [p[0] * k, p[1] * k];
   return { photo: await toBlob(c, 0.9), quad: s.quad.map(sc), quadAuto: (s.quadAuto || s.quad).map(sc), b: Object.assign({}, s.b), bAuto: Object.assign({}, s.bAuto || s.b), dismiss: Object.assign({}, s.dismiss || {}) };
@@ -1087,7 +1087,31 @@ async function fileToImg(file) {
   try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch (e) { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('Could not read that image')); im.src = URL.createObjectURL(file); }); }
   const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
-  return drawToImg(src, w, h);
+  const L = drawToImg(src, w, h); L.src = src; L.sw = w; L.sh = h; L.crop = { sx: 0, sy: 0 }; return L;
+}
+// Find the card on a downsized copy, then cut the card (plus a margin) out of the ORIGINAL at full resolution.
+// A 12 MP photo shrunk to 2200 px loses about half the card's detail; cropping first keeps it (up to 3200 px).
+const HIRES = 3200;
+function hiResSide(L, side0) {
+  if (!L.src || !side0.auto) return side0;
+  const back = p => [p[0] / L.scale + L.crop.sx, p[1] / L.scale + L.crop.sy], q = side0.quad.map(back);
+  const xs = q.map(p => p[0]), ys = q.map(p => p[1]), m = 0.08 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const sx = Math.max(0, Math.min(...xs) - m), sy = Math.max(0, Math.min(...ys) - m), ex = Math.min(L.sw, Math.max(...xs) + m), ey = Math.min(L.sh, Math.max(...ys) + m);
+  const sw = ex - sx, sh = ey - sy, k = Math.min(1, HIRES / Math.max(sw, sh));
+  if (k * Math.max(sw, sh) <= Math.max(side0.img.width, side0.img.height) * 1.15) return side0;   // no real gain
+  const c = canvasOf(Math.round(sw * k), Math.round(sh * k)), x = c.getContext('2d');
+  x.drawImage(L.src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const L2 = { img: x.getImageData(0, 0, c.width, c.height), canvas: c, scale: k };
+  try { const side = processSide(L2, q.map(p => [(p[0] - sx) * k, (p[1] - sy) * k])); return side.auto ? side : side0; } catch (e) { return side0; }
+}
+// Full-resolution still from the live camera where the browser allows it (ImageCapture.takePhoto); null otherwise.
+async function takeStill() {
+  try {
+    const tr = cam.stream && cam.stream.getVideoTracks()[0]; if (!window.ImageCapture || !tr) return null;
+    const blob = await Promise.race([new ImageCapture(tr).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]);
+    const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    return bmp.width * bmp.height > cam.video.videoWidth * cam.video.videoHeight * 1.3 ? bmp : null;
+  } catch (e) { return null; }
 }
 function putImg(canvas, img) { canvas.width = img.width; canvas.height = img.height; canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0); }
 function defaultQuad(img) { const h = img.height * 0.78, w = h * 63 / 88, x = (img.width - w) / 2, y = (img.height - h) / 2; return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }
@@ -1337,6 +1361,13 @@ async function captureLive() {
   const v = cam.video, c = cam.crop; if (!v || !c || cam.capturing) return;
   cam.capturing = true; const det = cam.det; cam.okSince = 0;
   $('#say').textContent = 'Capturing…';
+  // Best: a real full-resolution photo from the camera (where the browser supports it), cut down to the card.
+  const still = await takeStill();
+  if (still) {
+    stopCamera(); cam.capturing = false; busy('Measuring…'); await nextFrame();
+    try { const L = drawToImg(still, still.width, still.height); L.src = still; L.sw = still.width; L.sh = still.height; L.crop = { sx: 0, sy: 0 }; state.sides[state.step] = hiResSide(L, processSide(L)); } finally { busy(''); }
+    openReview(); toast('Full-resolution photo'); return;
+  }
   // Burst of four frames ~70 ms apart. The sharpest is the reference; the others are lined up on it and averaged in,
   // which cuts sensor noise and makes edges cleaner using only real pixels (no guessing).
   const shots = [];
@@ -1402,7 +1433,7 @@ function stackFrames(shots) {
 async function onFile(file) {
   if (!file) return;
   busy('Measuring…'); await nextFrame();
-  try { const loaded = await fileToImg(file); state.sides[state.step] = processSide(loaded); }
+  try { const loaded = await fileToImg(file); state.sides[state.step] = hiResSide(loaded, processSide(loaded)); }
   catch (e) { busy(''); alertBox(e.message || 'That photo could not be opened.'); return; }
   busy(''); openReview();
 }
